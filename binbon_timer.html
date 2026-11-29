@@ -508,13 +508,21 @@ function beep(freq=880,dur=0.15,vol=0.7){
 function isSoldOut(b){return b&&b.status==='소진';}
 function selectedSoldOut(){return !!S.beanName&&isSoldOut(beansList.find(b=>b.name===S.beanName));}
 // 생두 선택 단계에서 소진 여부 확인 (로스팅 시작 버튼은 빈본 구동 직후 누르므로 절대 막지 않음)
+function incG(d){S.inputG=String(Math.max(0,Math.round(((+S.inputG||0)+d)*10)/10));render();}
+/* 샘플 생두(상태 '샘플')는 구매량 − 이미 투입한 양 = 남은 양을 투입량에 미리 채움 (저울로 잰 값으로 고치면 됨) */
+function sampleFillG(name){
+  const b=beansList.find(x=>x.name===name);if(!b||b.status!=='샘플')return null;
+  const init=parseFloat(b.stock_initial);if(!(init>0))return null;
+  const used=(roastsList||[]).filter(r=>(r.bean_id?r.bean_id===b.id:r.bean_name===b.name)).reduce((a,r)=>a+(parseFloat(r.input_g)||0),0);
+  const rem=Math.round((init-used)*10)/10;return rem>0?rem:null;
+}
 function selectBean(sel){
   const name=sel.value;
   if(name&&isSoldOut(beansList.find(b=>b.name===name))
      &&!confirm(`'${name}'은(는) 재고가 소진된 생두입니다.\n그래도 이 생두로 로스팅할까요?`)){
     sel.value=S.beanName;return;
   }
-  S.beanName=name;render();
+  S.beanName=name;{const g=sampleFillG(name);if(g!=null){S.inputG=String(g);S._smp=String(g);}else if(S._smp!=null&&S.inputG===S._smp){S.inputG='';S._smp=null;}}render();   // 샘플로 채운 값은 다른 생두로 바꾸면 비움
 }
 function doStart(){
   clearInterval(timerIv);clearInterval(cdIv);_capB={};
@@ -879,14 +887,18 @@ function render(){
         </div>
       </div>
       <div class="sec">
-        <div class="lbl">투입량(g) <span style="color:#bbb;font-weight:400">(선택사항)</span></div>
+        <div class="lbl">투입량(g) <span style="color:#bbb;font-weight:400">(0.1g 단위 · 샘플 생두는 구매량이 자동으로 들어가요)</span></div>
         <div style="display:flex;gap:6px;align-items:center">
-          <button class="chip" onclick="S.inputG=String(Math.max(0,(+S.inputG||0)-10));render()">−10</button>
-          <input type="number" value="${S.inputG}" placeholder="120"
+          <button class="chip" onclick="incG(-10)">−10</button>
+          <input type="number" step="any" inputmode="decimal" value="${S.inputG}" placeholder="120"
             style="flex:1;min-width:0;padding:9px 10px;border-radius:8px;border:2px solid #ddd;font-size:15px;font-weight:700;text-align:center;font-family:inherit"
             oninput="S.inputG=this.value">
-          <button class="chip" onclick="S.inputG=String(Math.max(0,(+S.inputG||0)+10));render()">+10</button>
+          <button class="chip" onclick="incG(10)">+10</button>
         </div>
+        <div style="display:flex;gap:6px;margin-top:6px;justify-content:center">
+          <button class="chip" onclick="incG(-1)">−1</button><button class="chip" onclick="incG(-0.1)">−0.1</button><button class="chip" onclick="incG(0.1)">+0.1</button><button class="chip" onclick="incG(1)">+1</button>
+        </div>
+      </div>
       </div>
       <button class="table-btn" style="border-color:${color};color:${color}" onclick="toggleTable()">
         📋 ${S.showTable?"표 닫기":"전체 표 보기"}</button>

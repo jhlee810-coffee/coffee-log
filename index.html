@@ -174,7 +174,7 @@
     <div class="fg" style="margin-bottom:6px"><label class="fl">구매처 <span class="fl-hint">최근 산 곳 먼저 · 새 곳은 아래 목록에서 "직접 입력"</span></label><div class="preset-chips shop-chips" id="f_bshChips"></div></div>
     <div class="fr"><div class="fg"><label class="fl">구매처 (전체 목록)</label><select class="sel" id="f_bsh"></select></div><div class="fg"><label class="fl">결제 금액(원)</label><input class="inp" inputmode="numeric" id="f_bpay" placeholder="예: 28000" oninput="calcBeanPrice()"></div></div>
     <div class="fg"><label class="fl">구매량(g) <span class="fl-hint">칩에 없으면 칸에 직접</span></label>
-      <div class="kg-row"><input class="inp" type="number" id="f_bst" oninput="renderKgBtns();calcBeanPrice()"><div class="alt-seg" id="kgBtns"></div></div></div>
+      <div class="kg-row"><input class="inp" type="number" step="any" inputmode="decimal" id="f_bst" oninput="renderKgBtns();calcBeanPrice()"><div class="alt-seg" id="kgBtns"></div></div></div>
     <div class="fr"><div class="fg"><label class="fl">가격(만원/kg) <span class="fl-hint">자동</span></label><input class="inp" type="number" step="0.01" id="f_bpr"></div>
       <div class="fg"><label class="fl">디카페인</label><label class="dec-row"><input type="checkbox" id="f_bdec"> 디카페인 생두</label></div></div>
     <div class="rt-hint" id="f_bprHint"></div>
@@ -241,8 +241,11 @@
       </div>
       <div class="adj-row">
         <button class="adj-btn" onclick="adjWt('f_ri',-10)">−10</button>
-        <input class="inp adj-inp" type="number" id="f_ri" oninput="calcRoastLive()">
+        <input class="inp adj-inp" type="number" step="any" inputmode="decimal" id="f_ri" oninput="calcRoastLive()">
         <button class="adj-btn" onclick="adjWt('f_ri',10)">+10</button>
+      </div>
+      <div class="adj-row" style="margin-top:6px">
+        <button class="adj-btn" onclick="adjWt('f_ri',-1)">−1</button><button class="adj-btn" onclick="adjWt('f_ri',-0.1)">−0.1</button><button class="adj-btn" onclick="adjWt('f_ri',0.1)">+0.1</button><button class="adj-btn" onclick="adjWt('f_ri',1)">+1</button>
       </div>
     </div>
 
@@ -737,7 +740,7 @@
 </div>
 
 <script src="data.js?v=20260528f"></script>
-<script src="app.js?v=20261129a"></script>
+<script src="app.js?v=20261129b"></script>
 <script src="dashboard.js?v=20261123b"></script>
 <script src="beans.js?v=20261123a"></script>
 <script src="roasts.js?v=20261117b"></script>
