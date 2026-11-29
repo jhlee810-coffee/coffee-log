@@ -49,6 +49,13 @@ body { font-family:-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-seri
 .remain-lbl-main { font-size:13px; color:#888; margin-bottom:4px; }
 .elapsed-lbl { font-size:15px; color:#bbb; margin-top:6px; }
 .elapsed-lbl b { color:#999; }
+.cap-box{margin:10px 0;padding:10px;border:2px solid #ddd;border-radius:10px;background:#fff}
+.cap-tog{width:100%;padding:9px;border-radius:8px;border:2px solid #ddd;background:#fff;color:#555;font-size:13px;font-weight:700;font-family:inherit;cursor:pointer}
+.cap-tog.on{border-color:#e65100;color:#e65100;background:#fff3e0}
+.cap-row{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:13px;font-weight:700;color:#444}
+.cap-row>span{flex:none;width:52px}.cap-row b{flex:1;text-align:center;font-size:18px}
+.cap-row button{flex:none;padding:7px 8px;border-radius:7px;border:1px solid #ccc;background:#fafafa;font-size:12px;font-weight:700;font-family:inherit;cursor:pointer}
+.cap-hint{font-size:11px;color:#888;margin-top:7px;line-height:1.5}
 .pop-btn { width:100%; padding:22px; border-radius:14px; border:none; color:#fff; font-size:20px; font-weight:900; cursor:pointer; margin-bottom:12px; font-family:inherit; }
 .pop-info { background:#f0f0f0; border-radius:14px; padding:12px 16px; text-align:center; margin-bottom:12px; font-size:15px; color:#555; }
 .result-box { border-radius:14px; padding:14px 16px; margin-bottom:12px; text-align:center; border:2px solid; }
@@ -345,6 +352,7 @@ window.addEventListener('message',function(e){
     if(d.dtr)S.dtr=+d.dtr;
     if(d.input_g)S.inputG=String(d.input_g);
     S.planLabel=d.label||'';
+    S.capMode=S.modeKey;S.cap=(d.cap_pop!=null||d.cap_el!=null)?{on:true,pop:d.cap_pop==null?null:+d.cap_pop,el:d.cap_el==null?null:+d.cap_el}:{...capLoad(S.modeKey),on:false};   // 계획에 조건이 있으면 켜짐, 없으면 꺼짐
     _ejKey='';syncEjMode();
     if(d.ej!=null&&d.ej!==''){S.ejMode='time';S.ejRem=+d.ej;}else if(d.dtr)S.ejMode='dtr';
     render();return;
@@ -379,7 +387,7 @@ function postTimerState(){
     active:S.screen!=='setup',mode:MODES[S.modeKey].label,dtr:S.dtr,ejt:ejOn()?fmt(S.ejRem):'',
     remain:Math.max(0,ae-S.elapsed),popped:S.popElapsed!==null,
     over:!!(S.result&&S.result.over),countdown:S.countdown,countdownDone:S.countdownDone,
-    zone:inPopZone(),ejpre:ejPreOn()?ejPreLeft():null,realLock:S.popElapsed!==null?realPopLockLeft():0},'*');
+    zone:inPopZone(),ejpre:capOn()?capPreLeft():(ejPreOn()?ejPreLeft():null),realLock:S.popElapsed!==null?realPopLockLeft():0},'*');
 }
 
 // 로스팅 중 아래로 당겨 새로고침 차단 (타이머가 날아가면 안 됨)
@@ -430,7 +438,8 @@ const POP_ROWS = {
 };
 let S={screen:"setup",modeKey:3,dtr:MODE_DTRS[3].list[0],
   elapsed:0,popElapsed:null,result:null,countdown:null,countdownDone:false,showTable:false,
-  beanName:'',inputG:'',outputG:'',outInit:false,outTouched:false,ejMode:'dtr',ejRem:null};
+  beanName:'',inputG:'',outputG:'',outInit:false,outTouched:false,ejMode:'dtr',ejRem:null,
+  cap:{on:false,pop:30,el:null},capMode:null};
 let timerIv=null,cdIv=null,startTime=null,audioCtx=null,wakeLock=null;
 
 async function requestWakeLock(){
@@ -508,13 +517,13 @@ function selectBean(sel){
   S.beanName=name;render();
 }
 function doStart(){
-  clearInterval(timerIv);clearInterval(cdIv);
+  clearInterval(timerIv);clearInterval(cdIv);_capB={};
   Object.assign(S,{outputG:'',outInit:false,outTouched:false,elapsed:0,popElapsed:null,result:null,countdown:null,countdownDone:false,showTable:false,screen:"running",
     falsePops:[],popAt:0,zoneAlerted:false,ejPreAlerted:false,ejPreDone:false,earlyWarn:false,predRun:_predVal&&_predVal.has?_predVal:null,
     avgPopRun:avgPopEl(),popRange:(a=>a.length?[Math.min(...a),Math.max(...a)]:null)(sameHistPops())});
   startTime=Date.now();
   unlockAudio();   // 무음 모드에서도 알림 소리 (버튼 누른 순간에만 켤 수 있음)
-  timerIv=setInterval(()=>{S.elapsed=Math.floor((Date.now()-startTime)/1000);zoneTick();render();},200);
+  timerIv=setInterval(()=>{S.elapsed=Math.floor((Date.now()-startTime)/1000);zoneTick();capTick();render();},200);
   requestWakeLock();
   beep(660,0.2);render();
   window.scrollTo(0,0);
@@ -522,8 +531,42 @@ function doStart(){
 /* 1팝 예상 구간: 예상 최소 30초 전부터 (소리 1번) */
 function inPopZone(){const p=S.predRun;return !!(p&&S.popElapsed===null&&S.elapsed>=p.min-30);}
 function zoneTick(){if(inPopZone()&&!S.zoneAlerted){S.zoneAlerted=true;beep(1000,0.25,0.8);}ejPreTick();}
+/* ── 조건 배출 알림 (2026-11-29): '1팝 후 ○초' 와 '로스팅 시작부터 경과 ○:○○' 중 먼저 오는 쪽에서 알림. 모드마다 값을 기억(localStorage bb_cap_v1) ──
+   경과 조건은 10초 전부터 신호(긴 소리 → 1초마다 짧게 → 완료 때 연속). 앱은 알리기만 함 (완료 버튼은 직접) */
+let _capB={};
+function capLoad(m){try{const a=JSON.parse(localStorage.getItem('bb_cap_v1')||'{}')[m];return a?{on:!!a.on,pop:a.pop==null?null:+a.pop,el:a.el==null?null:+a.el}:{on:false,pop:30,el:null};}catch(e){return {on:false,pop:30,el:null};}}
+function capSave(){try{const a=JSON.parse(localStorage.getItem('bb_cap_v1')||'{}');a[S.modeKey]=S.cap;localStorage.setItem('bb_cap_v1',JSON.stringify(a));}catch(e){}}
+function capSync(){if(S.capMode!==S.modeKey){S.cap=capLoad(S.modeKey);S.capMode=S.modeKey;}}
+function capOn(){capSync();return !!S.cap.on&&(S.cap.pop!=null||S.cap.el!=null);}
+function capToggle(){capSync();S.cap.on=!S.cap.on;capSave();render();}
+function capAdj(k,d){capSync();const ae=MODES[S.modeKey].autoEject;let v=S.cap[k];if(v==null)v=k==='pop'?30:300;S.cap[k]=Math.max(k==='pop'?5:60,Math.min(k==='pop'?180:ae-5,v+d));capSave();render();}
+function capClear(k){capSync();S.cap[k]=null;capSave();render();}
+function capTarget(){
+  const c=S.cap;let best=null;
+  if(c.el!=null)best={t:c.el,which:'el'};
+  if(S.popElapsed!==null&&c.pop!=null){const t=S.popElapsed+c.pop;if(!best||t<best.t)best={t,which:'pop'};}
+  return best;
+}
+function capPreLeft(){if(S.screen!=='running'||!capOn()||S.popElapsed!==null||S.cap.el==null)return null;const l=S.cap.el-S.elapsed;return l<=10?l:null;}
+function capTick(){
+  if(S.screen!=='running'||!capOn())return;
+  const c=capTarget();if(!c)return;
+  const left=c.t-S.elapsed;
+  if(S.popElapsed!==null){S.countdown=left;S.countdownDone=left<=0;S.capWhich=c.which;}
+  if(left>10){_capB={};return;}
+  if(left===10&&!_capB.s){_capB.s=1;beep(1000,0.4,0.8);}
+  if(left<10&&left>0&&_capB.l!==left){_capB.l=left;beep(880,0.12,0.6);}
+  if(left<=0&&!_capB.d){_capB.d=1;[0,500,1000,1500,2000,2500].forEach(t=>setTimeout(()=>beep(1200,0.4,1),t));}
+}
+function capSetupHtml(){
+  capSync();const c=S.cap,ae=MODES[S.modeKey].autoEject;
+  const row=(k,lbl,val,steps)=>`<div class="cap-row"><span>${lbl}</span>${steps.slice().reverse().map(d=>`<button onclick="capAdj('${k}',${-d})">−${d}</button>`).join('')}<b>${val}</b>${steps.map(d=>`<button onclick="capAdj('${k}',${d})">+${d}</button>`).join('')}<button onclick="capClear('${k}')">✕</button></div>`;
+  return `<div class="cap-box"><button class="cap-tog ${c.on?'on':''}" onclick="capToggle()">⏱ 조건 배출 알림 ${c.on?'켜짐':'꺼짐'}</button>${c.on?`
+    ${row('pop','1팝 후',c.pop!=null?c.pop+'초':'없음',[5])}${row('el','경과',c.el!=null?fmt(c.el):'없음',[30,5])}
+    <div class="cap-hint">${MODES[S.modeKey].label} 모드 · 먼저 오는 쪽에서 알려요 · 끝나기 10초 전부터 신호 · 자동배출 ${fmt(ae)}</div>`:''}</div>`;
+}
 /* 배출시간 방식: 1팝을 아직 못 눌렀어도 배출 예정 30초 전부터 카운트다운 (1팝 누르면 기존 흐름으로) */
-function ejPreLeft(){if(S.screen!=='running'||S.popElapsed!==null||!ejOn())return null;return (MODES[S.modeKey].autoEject-S.ejRem)-S.elapsed;}
+function ejPreLeft(){if(S.screen!=='running'||S.popElapsed!==null||!ejOn()||capOn())return null;return (MODES[S.modeKey].autoEject-S.ejRem)-S.elapsed;}
 function ejPreOn(){const l=ejPreLeft();return l!=null&&l<=30;}
 let _ejPreB=null;
 function ejPreTick(){
@@ -551,6 +594,11 @@ function handleRealPop(){
 function startEjectCountdown(){
   clearInterval(cdIv);S.countdown=null;S.countdownDone=false;
   const ae=MODES[S.modeKey].autoEject;
+  if(capOn()){   // 조건 배출: 1팝 후 ○초 / 경과 ○:○○ 중 빠른 쪽 (자동배출을 넘지 않게, 1팝보다 앞서지 않게)
+    const c=capTarget(),t=Math.max(S.popElapsed,Math.min(c.t,ae));
+    S.result={ejSec:t,dev:t-S.popElapsed,rem:ae-t,over:false,cap:true};S.capWhich=c.which;_capB={};
+    S.countdown=t-S.elapsed;S.countdownDone=S.countdown<=0;render();return;
+  }
   if(ejOn()){const ej=ae-S.ejRem;S.result={ejSec:ej,dev:ej-S.popElapsed,rem:S.ejRem,over:false,time:true};}
   else S.result=calcEject(S.popElapsed,S.dtr,ae);
   if(!S.result.over){
@@ -602,7 +650,7 @@ function calcTimerDtrLoss(){
   const ejSec=S.result?S.result.ejSec:null;
   let dtr=null,loss=null;
   if(popSec!==null&&S.result){
-    dtr=S.result.time?((ejSec-popSec)/ejSec*100).toFixed(1):S.result.over?((ae-popSec)/ae*100).toFixed(1):String(S.dtr);  // 목표대로면 목표값, 자동배출이면 1팝 잔여÷자동배출
+    dtr=(S.result.time||S.result.cap)?((ejSec-popSec)/ejSec*100).toFixed(1):S.result.over?((ae-popSec)/ae*100).toFixed(1):String(S.dtr);  // 목표대로면 목표값, 자동배출이면 1팝 잔여÷자동배출
   }
   const ig=parseFloat(S.inputG)||120;   // 투입량을 안 넣었으면 120g으로 (시작 화면 요약과 같은 기준) — 안 그러면 손실율이 안 나옴
   const og=parseFloat(S.outputG)||0;
@@ -631,7 +679,7 @@ function sendRoastLog(){
     pop_time:popSec!==null?fmtRem(popSec):'',
     // 목표가 자동배출을 넘으면(over) 자동배출 시점(잔여 0:00)에 나온 것 — 예전엔 음수가 양수로 뒤집혀 기록됐음
     eject_time:ejSec!==null?(S.result&&S.result.over?'0:00':fmtRem(ejSec)):'',
-    dtr_target:(S.result&&!S.result.over&&!S.result.time)?String(S.dtr):'',
+    dtr_target:(S.result&&!S.result.over&&!S.result.time&&!S.result.cap)?String(S.dtr):'',
     eject_target:S.result&&S.result.time?fmt(S.ejRem):'',
     eject_auto:!!(S.result&&S.result.over),
     dtr_over_target:(S.result&&S.result.over)?String(S.dtr):'',
@@ -806,6 +854,7 @@ function render(){
         ${(()=>{const ej=ejSetupHtml();return `<div class="set-sum">${mode.label} · ${ejOn()?'배출 '+fmt(S.ejRem):'DTR '+S.dtr+'%'} · ${S.inputG||120}g <span>(자동배출 ${fmt(mode.autoEject)})</span></div>${ej}`;})()}
         ${predHtml()}
       </div>`:``}
+      ${capSetupHtml()}
       <button class="start-btn" style="background:${color}" onclick="doStart()">▶ 로스팅 시작</button>
       <div class="detail-lbl">상세 설정</div>
       <div class="sec">
@@ -869,8 +918,8 @@ function render(){
         ${!r.over?`
         <div class="cd-box" style="background:${S.countdownDone?"#e8f5e9":"#fffde7"};border-color:${S.countdownDone?"#4caf50":"#ffc107"}">
           ${S.countdownDone
-            ?`<div class="cd-num" style="color:#4caf50">배출!</div><div class="cd-lbl">지금 배출하세요 🔔</div>`
-            :`<div class="cd-num" style="color:#e65100">${S.countdown!==null?Math.max(0,S.countdown)+"초":"계산중..."}</div><div class="cd-lbl">배출까지 남은 시간</div>`}
+            ?`<div class="cd-num" style="color:#4caf50">${S.result&&S.result.cap?'지금 완료!':'배출!'}</div><div class="cd-lbl">${S.result&&S.result.cap?'로스팅 완료를 누르세요':'지금 배출하세요'} 🔔</div>`
+            :`<div class="cd-num" style="color:#e65100">${S.countdown!==null?Math.max(0,S.countdown)+"초":"계산중..."}</div><div class="cd-lbl">${S.result&&S.result.cap?`완료까지 · ${S.capWhich==='pop'?'1팝+'+S.cap.pop+'초':'경과 '+fmt(S.cap.el)}`:'배출까지 남은 시간'}</div>`}
         </div>`:""}`;
     }
 
@@ -878,6 +927,7 @@ function render(){
       <div class="timer-box">
         <div class="remain-lbl-main">빈본 잔여시간</div>
         <div class="remain-num">${fmt(remDisplay)}</div>
+        <div class="elapsed-lbl">경과 <b>${fmt(S.elapsed)}</b>${capOn()?` · 조건 ${S.cap.pop!=null?'1팝+'+S.cap.pop+'초':''}${S.cap.pop!=null&&S.cap.el!=null?' / ':''}${S.cap.el!=null?'경과 '+fmt(S.cap.el):''}`:''}</div>
         ${S.popElapsed===null&&S.predRun?`<div class="zone-note" style="color:${zone?'#1565c0':'#999'}">${zone?'🔔 ':''}1팝 예상 잔여 ${S.predRun.point!=null?fmt(mode.autoEject-S.predRun.point)+' 쯤':fmt(mode.autoEject-S.predRun.min)+'~'+fmt(mode.autoEject-S.predRun.max)}</div>`:''}
       </div>
       ${S.popElapsed===null
@@ -887,7 +937,10 @@ function render(){
       ${(()=>{const l=ejPreOn()?ejPreLeft():null;if(l==null)return '';
         return l<=0?`<div class="cd-box ejpre" style="background:#e8f5e9;border-color:#4caf50"><div class="cd-num" style="color:#4caf50">배출!</div><div class="cd-lbl">배출 시간이에요 🔔 (1팝은 아직 안 눌렀어요)</div></div>`
           :`<div class="cd-box ejpre" style="background:#fffde7;border-color:#ffc107"><div class="cd-num" style="color:#e65100">${l}초</div><div class="cd-lbl">배출까지 남은 시간 · 배출 ${fmt(S.ejRem)}</div></div>`;})()}
-      ${S.popElapsed===null&&ejOn()?ejRowHtml(S.avgPopRun,true):''}
+      ${(()=>{const l=capPreLeft();if(l==null)return '';
+        return l<=0?`<div class="cd-box ejpre" style="background:#e8f5e9;border-color:#4caf50"><div class="cd-num" style="color:#4caf50">지금 완료!</div><div class="cd-lbl">경과 ${fmt(S.cap.el)} 🔔 (1팝은 아직 안 눌렀어요)</div></div>`
+          :`<div class="cd-box ejpre" style="background:#fffde7;border-color:#ffc107"><div class="cd-num" style="color:#e65100">${l}초</div><div class="cd-lbl">완료까지 · 경과 ${fmt(S.cap.el)}</div></div>`;})()}
+      ${S.popElapsed===null&&ejOn()&&!capOn()?ejRowHtml(S.avgPopRun,true):''}
       ${S.earlyWarn?`<div class="early-warn">예상보다 빠름 — 가짜 팝일 수 있음</div>`:''}
       ${popDevNote()}
       ${resultHtml}

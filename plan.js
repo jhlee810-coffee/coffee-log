@@ -20,7 +20,9 @@ function planBeanName(it){const b=planBean(it);return b?b.name:(it.bean_name||'?
 function planShort(it){const n=planBeanName(it);return typeof dashShort==='function'?dashShort(n):n;}
 function planHasEj(it){return it.ej!=null&&it.ej!=='';}
 function planFmtS(s){s=Math.max(0,Math.round(+s||0));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');}
-function planItemText(it){return `${planShort(it)} · ${it.mode}-${planHasEj(it)?'배출'+planFmtS(it.ej):it.dtr} · ${it.input_g||120}g${it.gift?' 🎁':''}`;}
+function planCapText(it){const a=[];if(it.cap_pop!=null&&it.cap_pop!=='')a.push('팝+'+it.cap_pop+'초');if(it.cap_el!=null&&it.cap_el!=='')a.push('경과 '+planFmtS(it.cap_el));return a.join(' / ');}   // 조건 배출 (빈본 타이머, 먼저 오는 쪽에서 알림)
+function planCapAdj(i,k,d){const it=_planEdit.items[i];let v=it[k];if(v==null||v==='')v=k==='cap_pop'?30:300;it[k]=Math.max(k==='cap_pop'?5:60,v+d);renderPlanEditor();}
+function planItemText(it){return `${planShort(it)} · ${it.mode}-${planHasEj(it)?'배출'+planFmtS(it.ej):it.dtr} · ${it.input_g||120}g${planCapText(it)?' · ⏱'+planCapText(it):''}${it.gift?' 🎁':''}`;}
 function planSecOf(t){const p=String(t||'').trim().split(':');return p.length===2?(+p[0])*60+(+p[1]):null;}
 /* 같은 생두+같은 모드 최근 기록 (잔여 기준) */
 function planHist(it,n){
@@ -87,7 +89,7 @@ function planApplyToTimer(force){
   if(!force&&_planAppliedKey===key)return;
   const fr=document.getElementById('timerFrame');if(!fr||!fr.contentWindow||!fr.getAttribute('src'))return;
   const it=p.items[i];
-  fr.contentWindow.postMessage({type:'plan_apply',bean_name:planBeanName(it),mode:+it.mode,dtr:+it.dtr,ej:planHasEj(it)?+it.ej:null,input_g:String(it.input_g||120),label:`계획 ${i+1}/${p.items.length}`},'*');
+  fr.contentWindow.postMessage({type:'plan_apply',bean_name:planBeanName(it),mode:+it.mode,dtr:+it.dtr,ej:planHasEj(it)?+it.ej:null,input_g:String(it.input_g||120),cap_pop:it.cap_pop==null||it.cap_pop===''?null:+it.cap_pop,cap_el:it.cap_el==null||it.cap_el===''?null:+it.cap_el,label:`계획 ${i+1}/${p.items.length}`},'*');
   _planAppliedKey=key;
 }
 let _planSaveT=null;
@@ -167,6 +169,8 @@ function renderPlanEditor(){
           :`<div><div class="pl-l">DTR %</div><div class="pl-step"><button onclick="planAdj(${i},'dtr',-1)">−</button><b>${it.dtr}</b><button onclick="planAdj(${i},'dtr',1)">+</button></div></div>`}
         <div><div class="pl-l">투입 g</div><div class="pl-step"><button onclick="planAdj(${i},'input_g',-10)">−</button><b>${it.input_g||120}</b><button onclick="planAdj(${i},'input_g',10)">+</button></div></div>
       </div>
+      <div class="pl-grid"><div><div class="pl-l">⏱ 1팝 후 (초) <button onclick="_planEdit.items[${i}].cap_pop=null;renderPlanEditor()">✕</button></div><div class="pl-step"><button onclick="planCapAdj(${i},'cap_pop',-5)">−</button><b>${it.cap_pop!=null&&it.cap_pop!==''?it.cap_pop:'없음'}</b><button onclick="planCapAdj(${i},'cap_pop',5)">+</button></div></div>
+        <div><div class="pl-l">⏱ 경과 완료 <button onclick="_planEdit.items[${i}].cap_el=null;renderPlanEditor()">✕</button></div><div class="pl-step"><button onclick="planCapAdj(${i},'cap_el',-5)">−</button><b>${it.cap_el!=null&&it.cap_el!==''?planFmtS(it.cap_el):'없음'}</b><button onclick="planCapAdj(${i},'cap_el',5)">+</button></div></div></div>
       <div class="pl-act"><button class="${it.gift?'on':''}" onclick="_planEdit.items[${i}].gift=!_planEdit.items[${i}].gift;renderPlanEditor()">🎁 나눔</button>
         <button onclick="lbPlanLabel(${i})">🏷 생두 라벨</button>
         <button onclick="planMove(${i},-1)">↑</button><button onclick="planMove(${i},1)">↓</button>
@@ -223,13 +227,14 @@ function planParseLine(line){
   s=s.replace(/^\s*\d+\s*[.)]\s*/,'');
   const gift=/🎁|나눔/.test(s);s=s.replace(/🎁|나눔/g,'');
   let input_g=120;const g=s.match(/(\d{2,4})\s*g\b/i);if(g){input_g=+g[1];s=s.replace(g[0],'');}
+  let cap_pop=null,cap_el=null;{const m1=s.match(/팝\s*(\d{1,3})\s*초/),m2=s.match(/경과\s*(\d{1,2}):(\d{2})/);if(m1){cap_pop=+m1[1];s=s.replace(m1[0],'');}if(m2){cap_el=+m2[1]*60+ +m2[2];s=s.replace(m2[0],'');}}   // 조건 배출: "팝30초 경과5:45"
   let mode=null,dtr=null,ej=null;const em=s.match(/(?:([1-8])\s*[-–번]\s*)?배출\s*(\d{1,2}):(\d{2})/);
   if(em){if(em[1])mode=+em[1];ej=(+em[2])*60+(+em[3]);s=s.replace(em[0],'');}const md=s.match(/(?:모드\s*)?([1-8])\s*[-–번]\s*(?:DTR\s*)?(\d{1,2}(?:\.\d)?)\s*%?/i);
   if(md){mode=+md[1];dtr=Math.round(+md[2]);s=s.replace(md[0],'');}
   let note='';const nm=s.match(/[\/|]\s*(.+)$/);if(nm){note=nm[1].trim();s=s.slice(0,nm.index);}
   const name=s.replace(/\s+/g,' ').trim();
   const b=planFindBean(name);
-  return {bean_id:b?b.id:'',bean_name:b?b.name:name,mode:mode||3,dtr:dtr||12,ej,input_g,gift,note,status:''};
+  return {bean_id:b?b.id:'',bean_name:b?b.name:name,mode:mode||3,dtr:dtr||12,ej,...(cap_pop!=null?{cap_pop}:{}),...(cap_el!=null?{cap_el}:{}),input_g,gift,note,status:''};
 }
 function planPasteText(replace){
   const t=document.getElementById('planPaste').value;
@@ -254,7 +259,7 @@ function planImportRemote(){
   const cur=planGet();
   if(cur&&cur.items.some(x=>x.status)&&!confirm('오늘 이미 진행한 계획이 있어요. Claude 계획으로 바꿀까요?\n(이미 볶은 기록은 그대로, 남은 배치만 바뀜)'))return;
   const items=j.items.map(x=>{const b=x.bean_id?(db.beans||[]).find(bb=>bb.id===x.bean_id):planFindBean(x.bean||x.bean_name);
-    return {bean_id:b?b.id:'',bean_name:b?b.name:(x.bean||x.bean_name||''),mode:+x.mode||3,dtr:Math.round(+x.dtr||12),ej:x.ej!=null&&x.ej!==''?(String(x.ej).includes(':')?planSecOf(x.ej):+x.ej):null,input_g:+x.input_g||120,gift:!!x.gift,note:x.note||'',status:''};});
+    return {bean_id:b?b.id:'',bean_name:b?b.name:(x.bean||x.bean_name||''),mode:+x.mode||3,dtr:Math.round(+x.dtr||12),ej:x.ej!=null&&x.ej!==''?(String(x.ej).includes(':')?planSecOf(x.ej):+x.ej):null,...(x.cap_pop!=null&&x.cap_pop!==''?{cap_pop:+x.cap_pop}:{}),...(x.cap_el!=null&&x.cap_el!==''?{cap_el:String(x.cap_el).includes(':')?planSecOf(x.cap_el):+x.cap_el}:{}),input_g:+x.input_g||120,gift:!!x.gift,note:x.note||'',status:''};});
   db.roast_plans=db.roast_plans||{};
   if(cur)items.forEach((x,i)=>{const o=cur.items[i];if(o&&o.status&&o.bean_id===x.bean_id){x.status=o.status;x.roast_id=o.roast_id||'';}});
   db.roast_plans[planToday()]={date:planToday(),source:'claude',file_version:j.version,items,updated_at:Date.now()};
