@@ -186,6 +186,7 @@ function showTab(name,el){
   document.querySelectorAll('.sec').forEach(s=>s.classList.remove('on'));
   document.querySelectorAll('.tb').forEach(t=>t.classList.remove('on'));
   document.getElementById('tab-'+name).classList.add('on');
+  window.scrollTo(0,0);   // 메뉴를 옮기면 항상 맨 위부터 (2026-11-30)
   el.classList.add('on');
   const mb=document.getElementById('tbMore');if(mb)mb.classList.toggle('on',el.classList.contains('more-item'));   // 기타 안의 화면이면 [기타]도 켜짐
   closeMore();
