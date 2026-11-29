@@ -179,7 +179,7 @@ function renderDash(){
     ${low.length?`<div class="dash-sub">얼마 안 남은 생두</div><div class="dash-chips">${low.map(x=>`<span class="${x.u.remaining<120?'warn':''}">${dashEsc(dashShort(x.b.name))} ≈${Math.max(0,Math.round(x.u.remaining))}g</span>`).join('')}</div>`:''}
     <div class="dash-btn-row"><button class="dash-btn" onclick="dashGoTab('timer')">🔥 빈본 타이머</button><button class="dash-btn ghost" onclick="dashGoTab('roasts')">로스팅 기록</button></div></div>`;
 
-  el.innerHTML=`<div class="stat-row">${stats}</div>${sumCard}${cupCard}${beanCard}${roastCard}`;
+  el.innerHTML=`${typeof ntTodoCardHtml==='function'?ntTodoCardHtml():''}<div class="stat-row">${stats}</div>${sumCard}${cupCard}${beanCard}${roastCard}`;
   try{renderAIPanel();}catch(e){}
 }
 

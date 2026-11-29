@@ -6,7 +6,7 @@
 <title>Coffee Log</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500;600&family=Josefin+Sans:wght@300;400;600;700&family=Playfair+Display:ital,wght@0,700;1,400&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261123b">
+<link rel="stylesheet" href="style.css?v=20261129c">
 </head>
 <body>
 
@@ -677,6 +677,37 @@
 <!-- MODAL: 원두 등록/수정 (roasted.js) -->
 <div class="mo" id="moRbForm"><div class="mbox" id="rbFormBody"></div></div>
 
+<!-- MODAL: 생두 노트 수정 (notes.js) -->
+<div class="mo" id="moBeanNote">
+  <div class="mbox">
+    <div class="mtitle" id="ntName">생두 노트</div>
+    <div class="fg"><label class="fl">상태</label><div class="nt-chips" id="ntChips"></div></div>
+    <div class="fg"><label class="fl">방향</label><input class="inp" id="ntDir" placeholder="예: 2번 모드, DTR 12~13%"></div>
+    <div class="fg"><label class="fl">다음</label><input class="inp" id="ntNext" placeholder="예: 11/30 1:1:1 비교"></div>
+    <div class="fg"><label class="fl">근거</label><input class="inp" id="ntReason" placeholder="예: 11/4 별 4개 반복"></div>
+    <div class="fa"><button class="btnd" id="ntDel" onclick="ntDelNote()">지우기</button><button class="btn2" onclick="closeMo('moBeanNote')">닫기</button><button class="btn" onclick="ntSaveNote()">저장</button></div>
+  </div>
+</div>
+
+<!-- MODAL: 할 일 추가·수정 (notes.js) -->
+<div class="mo" id="moTodo">
+  <div class="mbox">
+    <div class="mtitle" id="ntTdTitle">할 일 추가</div>
+    <div class="fg"><label class="fl">할 일</label><input class="inp" id="ntTdText"></div>
+    <div class="fg"><label class="fl">날짜 (없어도 돼요)</label><input class="inp" type="date" id="ntTdDue"></div>
+    <div class="fa"><button class="btnd" id="ntTdDel" onclick="ntTodoDel()">삭제</button><button class="btn2" onclick="closeMo('moTodo')">닫기</button><button class="btn" onclick="ntTodoSave()">저장</button></div>
+  </div>
+</div>
+
+<!-- MODAL: Claude 노트 불러오기 확인 (notes.js) -->
+<div class="mo" id="moNoteImp">
+  <div class="mbox">
+    <div class="mtitle">📝 새 노트 불러오기</div>
+    <div id="ntImpBody"></div>
+    <div class="fa"><button class="btn2" onclick="_ntPlan=null;closeMo('moNoteImp')">취소</button><button class="btn2" onclick="ntImportGo(true)">내가 고친 건 유지</button><button class="btn" onclick="ntImportGo(false)">모두 불러오기</button></div>
+  </div>
+</div>
+
 <!-- MODAL: 이 배치 마신 기록 전체 (dailycup.js dcHistOpen) -->
 <div class="mo" id="moDcHist">
   <div class="mbox">
@@ -740,9 +771,9 @@
 </div>
 
 <script src="data.js?v=20260528f"></script>
-<script src="app.js?v=20261129b"></script>
-<script src="dashboard.js?v=20261123b"></script>
-<script src="beans.js?v=20261123a"></script>
+<script src="app.js?v=20261129c"></script>
+<script src="dashboard.js?v=20261129c"></script>
+<script src="beans.js?v=20261129c"></script>
 <script src="roasts.js?v=20261117b"></script>
 <script src="brewing.js?v=20261106a"></script>
 <script src="wishlist.js?v=20261106a"></script>
@@ -755,6 +786,7 @@
 <script src="shops.js?v=20261122a"></script>
 <script src="datafix.js?v=20261115a"></script>
 <script src="rest.js?v=20261118b"></script>
+<script src="notes.js?v=20261129c"></script>
 <script src="plan.js?v=20261129a"></script>
 <script src="paste.js?v=20261110b"></script>
 <script src="labels.js?v=20261122b"></script>

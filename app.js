@@ -133,6 +133,7 @@ async function syncFromSheets(){
     ind.textContent='로드됨 '+new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'});
   }
   try{renderDash();}catch(e){}
+  try{if(window.ntCheckRemote)ntCheckRemote();}catch(e){}   // Claude가 만든 notes/notes.json 확인 (notes.js)
   // 실제 데이터가 없으면(기기 저장소 비었고 동기화도 실패) 아래 자동 정리·저장을 하지 않음
   if(!(db.beans||[]).length)return;
   // 동기화 끝난 최신 데이터로 소진 후보 확인 (앱 실행당 1번, beans.js)
@@ -188,16 +189,17 @@ function showTab(name,el){
   el.classList.add('on');
   const mb=document.getElementById('tbMore');if(mb)mb.classList.toggle('on',el.classList.contains('more-item'));   // 기타 안의 화면이면 [기타]도 켜짐
   closeMore();
+  if(name==='dash'&&window.ntCheckRemote)ntCheckRemote();
   if(name==='timer'){
     const fr=document.getElementById('timerFrame');
     if(!fr.getAttribute('src')){
-      fr.src='binbon_timer.html?v=20261129b';
+      fr.src='binbon_timer.html?v=20261129c';
       fr.addEventListener('load',function(){
-        fr.contentWindow.postMessage({type:'beans_list',beans:db.beans,roasts:db.roasts,tastes:window.roastTasteMap?roastTasteMap():{}},'*');
+        fr.contentWindow.postMessage({type:'beans_list',beans:db.beans,roasts:db.roasts,tastes:window.roastTasteMap?roastTasteMap():{},notes:window.ntDirMap?ntDirMap():{}},'*');
         if(window.planApplyToTimer)setTimeout(()=>planApplyToTimer(true),150);
       },{once:true});
     } else {
-      fr.contentWindow.postMessage({type:'beans_list',beans:db.beans,roasts:db.roasts,tastes:window.roastTasteMap?roastTasteMap():{}},'*');
+      fr.contentWindow.postMessage({type:'beans_list',beans:db.beans,roasts:db.roasts,tastes:window.roastTasteMap?roastTasteMap():{},notes:window.ntDirMap?ntDirMap():{}},'*');
       if(window.planApplyToTimer)setTimeout(()=>planApplyToTimer(),150);
     }
     if(window.renderPlanBar){renderPlanBar();planCheckRemote();setTimeout(sizeTimerFrame,50);}

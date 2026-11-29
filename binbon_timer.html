@@ -148,7 +148,7 @@ body { font-family:-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-seri
 <div id="modal-area"></div>
 
 <script>
-let beansList=[],roastsList=[];
+let beansList=[],roastsList=[],beanNotes={};   // beanNotes: 생두 이름 → {status,direction} (앱의 생두 노트)
 if(window.parent!==window)document.documentElement.classList.add('embedded');  // 커피 로그 안에서는 머리 여백 줄임
 
 /* ── 지난 1팝 기록 (2026-11-04) ──
@@ -362,6 +362,7 @@ window.addEventListener('message',function(e){
   if(e.data.roasts&&e.data.roasts.length!==roastsList.length)_ejKey='';
   if(e.data.roasts)roastsList=e.data.roasts;
   if(e.data.tastes)roastTastes=e.data.tastes;
+  if(e.data.notes)beanNotes=e.data.notes;
   _popRows=null;  // 생두/로스팅 목록이 바뀌면 1팝 통계 다시 계산
   if(S.screen==='setup')render();
 });
@@ -858,6 +859,8 @@ function render(){
         </select>
         <button onclick="askBeanLabel()" style="flex:none;padding:0 11px;border-radius:8px;border:2px solid #ddd;background:#fff;color:#333;font-size:12px;font-weight:700;font-family:inherit;cursor:pointer${S.beanName?'':';opacity:.4'}" title="이 생두의 생두 정보 라벨 출력(미리보기)">🏷 라벨</button>
         </div>
+        ${(()=>{const n=S.beanName&&beanNotes[S.beanName];if(!n||!n.direction)return '';const cl={'탐색 중':'#1565c0','기준 잡는 중':'#e65100','확정':'#2e7d32','정리':'#757575'}[n.status]||'#555';
+          return `<div style="margin-top:6px;padding:7px 10px;border-radius:8px;background:#f3efe6;color:#444;font-size:12px;font-weight:600;line-height:1.5">📝 ${n.status?`<b style="color:${cl}">${n.status}</b> · `:''}${n.direction.replace(/[&<>]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[m]))}</div>`;})()}
         ${selectedSoldOut()?`<div style="margin-top:6px;padding:7px 10px;border-radius:8px;background:#fff3e0;color:#c05000;font-size:12px;font-weight:600">⚠ 재고가 소진된 생두예요.</div>`:''}
         ${(()=>{const ej=ejSetupHtml();return `<div class="set-sum">${mode.label} · ${ejOn()?'배출 '+fmt(S.ejRem):'DTR '+S.dtr+'%'} · ${S.inputG||120}g <span>(자동배출 ${fmt(mode.autoEject)})</span></div>${ej}`;})()}
         ${predHtml()}

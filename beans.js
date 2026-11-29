@@ -10,6 +10,7 @@ function renderBeans(){
   document.getElementById('originFilters').innerHTML=
     `<div class="frow">${fc('all','전체')}${origins.map(o=>fc(`origin:${o}`,o)).join('')}</div>`+
     (shops.length?`<div class="frow">${shops.map(s=>fc(`shop:${s}`,s)).join('')}</div>`:'')+
+    (typeof ntFilterHtml==='function'?ntFilterHtml():'')+
     `<div class="frow">${[['new','구매 최신순'],['old','구매 오래된 순'],['most','잔량 많은 순'],['least','잔량 적은 순']].map(([k,l])=>`<div class="fc ${_bsSort===k?'on':''}" onclick="setBS('${k}')">${l}</div>`).join('')}</div>`;
   let beans=db.beans;
   if(cf!=='all'){
@@ -19,6 +20,7 @@ function renderBeans(){
     else beans=beans.filter(b=>b.origin===cf);
   }
   if(cs){const q=cs.toLowerCase();beans=beans.filter(b=>(b.name+b.origin+(b.variety||'')+(b.cup_notes||'')+(b.shop||'')).toLowerCase().includes(q));}
+  if(typeof ntFilterBeans==='function')beans=ntFilterBeans(beans);   // 노트 상태 칩 (notes.js)
   if(_bsSort){   // 정렬: 날짜·잔량을 모르는 생두는 맨 뒤
     const rem=b=>{const u=beanUsage(b);return u.remaining===null?null:Math.max(0,u.remaining);};
     const cmp=_bsSort==='new'||_bsSort==='old'
@@ -51,6 +53,7 @@ function beanCard(b){
     <div class="bnm">${b.name}</div>
     <div class="bsub">${[b.variety,b.process].filter(Boolean).join(' · ')||'&nbsp;'}</div>
     ${b.cup_notes?`<div class="bnote">${b.cup_notes}</div>`:''}
+    ${typeof ntCardHtml==='function'?ntCardHtml(b):''}
     ${(()=>{if(isSogin)return'';const u=beanUsage(b);if(!u.count&&u.remaining===null)return'';
       const parts=[];if(u.remaining!==null)parts.push(`잔량 ≈ ${Math.max(0,Math.round(u.remaining))}g`);if(u.count)parts.push(`로스팅 ${u.count}회`);
       return`<div class="bstock${u.remaining!==null&&u.remaining<SOLDOUT_REMAIN_G?' low':''}">${parts.join(' · ')}</div>`;})()}
@@ -88,6 +91,7 @@ function showBeanDetail(id){
     ${(()=>{const cs=getCuppingsForBean(b.name);return cs.length?`<div class="ds"><div class="dstitle">커핑 히스토리</div>${cuppingMiniHtml(cs,b.name)}</div>`:''})()}
     <div style="display:flex;gap:8px;margin-top:4px">
       <button class="btn2" onclick="editBean('${b.id}');closeMo('moBeanDetail')">수정</button>
+      <button class="btn2" onclick="closeMo('moBeanDetail');ntEditNote('${b.id}')">📝 노트</button>
       <button class="btn2" onclick="closeMo('moBeanDetail');lbBeanLabel('${b.id}')">🏷 생두 라벨</button>
       <button class="btnd" onclick="deleteBean('${b.id}')">삭제</button>
     </div>`;
