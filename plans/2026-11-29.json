@@ -1,0 +1,90 @@
+{
+ "date": "2026-11-29",
+ "version": 1,
+ "items": [
+  {
+   "bean_id": "mwylqdmgye4",
+   "bean": "콜롬비아 엘 파라이소 더블 무산소 로즈티 2025",
+   "mode": 2,
+   "dtr": 12,
+   "ej": null,
+   "input_g": 120,
+   "gift": false,
+   "note": "",
+   "cap_pop": 50,
+   "cap_el": 405
+  },
+  {
+   "bean_id": "mx054awbdnk",
+   "bean": "콜롬비아 엘 베르헬 핑크 버본 허니 2026 (샘플)",
+   "mode": 2,
+   "dtr": 12,
+   "ej": null,
+   "input_g": 100,
+   "gift": false,
+   "note": "샘플",
+   "cap_pop": 45,
+   "cap_el": 395
+  },
+  {
+   "bean_id": "mx055sxyczo",
+   "bean": "콜롬비아 엘 베르헬 애플 시나몬 카투라 워시드 ASD 2026 (샘플)",
+   "mode": 2,
+   "dtr": 12,
+   "ej": null,
+   "input_g": 100,
+   "gift": false,
+   "note": "샘플",
+   "cap_pop": 45,
+   "cap_el": 395
+  },
+  {
+   "bean_id": "mx0597rc7vk",
+   "bean": "콜롬비아 엘 파라이소 리치피치 2026 (샘플)",
+   "mode": 2,
+   "dtr": 12,
+   "ej": null,
+   "input_g": 100,
+   "gift": false,
+   "note": "샘플",
+   "cap_pop": 45,
+   "cap_el": 395
+  },
+  {
+   "bean_id": "mx059mgwvrw",
+   "bean": "콜롬비아 엘 파라이소 카투라 치로소 써멀쇼크 워시드 2026 (샘플)",
+   "mode": 2,
+   "dtr": 12,
+   "ej": null,
+   "input_g": 100,
+   "gift": false,
+   "note": "샘플",
+   "cap_pop": 45,
+   "cap_el": 395
+  },
+  {
+   "bean_id": "mx05a041wly",
+   "bean": "콜롬비아 로스 노갈레스 자스민 디카페인 2026 (샘플)",
+   "mode": 2,
+   "dtr": 12,
+   "ej": null,
+   "input_g": 100,
+   "gift": false,
+   "note": "샘플",
+   "cap_pop": 45,
+   "cap_el": 395
+  },
+  {
+   "bean_id": "mx05aewian5",
+   "bean": "콜롬비아 로스 노갈레스 라벤더 디카페인 2026 (샘플)",
+   "mode": 2,
+   "dtr": 12,
+   "ej": null,
+   "input_g": 100,
+   "gift": false,
+   "note": "샘플",
+   "cap_pop": 45,
+   "cap_el": 395
+  }
+ ]
+}
