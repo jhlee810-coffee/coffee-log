@@ -143,9 +143,9 @@ function dcLossTxt(L,short){return L?(short?'':'손실 ')+L.v+'%'+(L.bad?'⚠':'
 function dcSelMetaHtml(sel){   // 고른 원두 박스 한 줄: 11/7 로스팅 · 모드 2 · DTR 12% · 손실 11.8%
   const own=!!sel.roast_id;
   return [sel.roast_date?dcEsc(dcMD(sel.roast_date)+' 로스팅'):'',
-    own?(sel.mode?dcEsc('모드 '+sel.mode+(sel.dtr?' · DTR '+Math.round(+sel.dtr)+'%':'')):''):dcEsc(dcProfile(sel)),
+    own?(sel.mode?dcEsc('모드 '+sel.mode+(sel.dtr?' · DTR '+Math.round(+sel.dtr)+'%':'')):''):(sel.rb_id?'':dcEsc(dcProfile(sel))),
     own?dcLossHtml(dcLossOfSnap(sel)):'',
-    sel.manual?'직접 입력':'',sel.rb_id?'산 원두':'',sel.frozen?'🧊 냉동':''].filter(Boolean).join(' · ');
+    sel.manual?'직접 입력':'',sel.rb_id?`<span class="rb-shop">${dcEsc(sel.roastery||'구매')}</span>`:'',sel.frozen?'🧊 냉동':''].filter(Boolean).join(' · ');
 }
 function dcProfile(s){ // "3-12" (구매 원두는 로스터리)
   if(s&&s.rb_id)return s.roastery||'구매';
@@ -732,7 +732,7 @@ function dcListHtml(){
   const list=_dcFilter?all.filter(r=>(r.bean_info||{}).bean===_dcFilter):all;
   return `<select class="sel dc-filter" onchange="_dcFilter=this.value;dcRerender()"><option value="">모든 원두 (${all.length})</option>${
     beans.map(b=>`<option value="${dcEsc(b)}"${b===_dcFilter?' selected':''}>${dcEsc(b)}</option>`).join('')}</select>`+
-    list.map(r=>{const bi=r.bean_info||{},nt=dcBeanNotes(bi).join(', ');return `<div class="dc-row"><div class="dc-row-bean">${dcEsc(bi.bean||'')}</div>${nt?`<div class="dc-notes">🍑 ${dcEsc(nt)}</div>`:''}<div class="dc-row-sum">${dcEsc(dcSummary(r))}</div>
+    list.map(r=>{const bi=r.bean_info||{},nt=dcBeanNotes(bi).join(', ');return `<div class="dc-row"><div class="dc-row-bean">${dcEsc(bi.bean||'')}${bi.rb_id?` <span class="rb-shop">${dcEsc(bi.roastery||'구매')}</span>`:''}</div>${nt?`<div class="dc-notes">🍑 ${dcEsc(nt)}</div>`:''}<div class="dc-row-sum">${dcEsc(dcSummary(r))}</div>
       ${r.memo?`<div class="dc-row-memo">“${dcEsc(r.memo)}”</div>`:''}
       ${r.memo_hot||r.memo_cool?`<div class="dc-row-memo">${r.memo_hot?'따뜻: '+dcEsc(r.memo_hot):''}${r.memo_hot&&r.memo_cool?' / ':''}${r.memo_cool?'식음: '+dcEsc(r.memo_cool):''}</div>`:''}
       ${r.brew?`<div class="dc-row-brew">${dcEsc([r.brew.recipe,r.brew.dripper,r.brew.grinder?r.brew.grinder+(r.brew.clicks?' '+dcClickLabel(r.brew.grinder,r.brew.clicks):''):'',r.brew.coffee_g?r.brew.coffee_g+'g':'',r.brew.water_g?r.brew.water_g+'g':'',dcTempLabel(r.brew.temp),r.brew.bloom?'불림 '+r.brew.bloom:'',r.brew.dilute_g!=null&&r.brew.dilute_g!==''?'가수 '+r.brew.dilute_g+'g':'',r.brew.time,r.brew.water].filter(Boolean).join(' · '))}</div>`:''}
