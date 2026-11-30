@@ -110,7 +110,7 @@ function renderRoastedBeans(){
     const own=it.kind==='own';
     const k=own?'b:'+(it.bean.id||it.rec.bean_name):'rb:'+String(it.rec.name).replace(/\s+/g,'');
     if(!(k in gi)){gi[k]=groups.length;groups.push({k,own,
-      title:own?(it.bean.id?beanAliasFull(it.bean):roastAlias(it.rec)):rbAlias(it.rec),
+      lk:own?(it.bean&&it.bean.id?['b',it.bean.id]:null):['rb',it.rec.id],title:own?(it.bean.id?beanAliasFull(it.bean):roastAlias(it.rec)):rbAlias(it.rec),
       sub:own?[it.bean.name||it.rec.bean_name,rbGroupSub(true,it.bean,it.rec),it.bean.shop].filter(Boolean).join(' · '):[it.rec.name,rbGroupSub(false,null,it.rec)].filter(Boolean).join(' · '),
       notes:own?(it.bean.cup_notes||''):(it.rec.cup_notes||''),items:[]});}
     groups[gi[k]].items.push(it);
@@ -146,7 +146,7 @@ function renderRoastedBeans(){
 }
 function rbGroupHtml(g){
   return `<div class="rbg ${g.own?'own':'bought'}">
-    <div class="rbg-h"><div class="rbg-t">${g.own?'🔥':'🛒'} ${rbEsc(g.title)}</div>
+    <div class="rbg-h"><div class="rbg-t">${g.own?'🔥':'🛒'} ${g.lk?bdLink(rbEsc(g.title),g.lk[0],g.lk[1]):rbEsc(g.title)}</div>
       <div class="rbg-s">${rbEsc(g.sub)}${g.sub?' · ':''}${g.nh?`${g.nh}배치 · 잔량 ≈ ${fmtWeight(g.g)}`:'모두 정리됨'}</div>
       ${g.notes?`<div class="rbg-n">🍑 ${rbEsc(g.notes)}</div>`:''}</div>
     ${g.items.map(rbItemHtml).join('')}</div>`;
@@ -174,7 +174,7 @@ function rbItemHtml(it){
     :btn(0,`openDailyCupRb('${r.id}')`,'☕ 한 잔 기록')+(it.held?frzBtn:'')+(it.held?btn(0,`lbVacOpen('rb','${r.id}','gift')`,'🎁 나눔'):'')
       +btn(!it.held,`rbToggleDone('${r.id}')`,'다 마심'));
   return `<div class="rbi ${own?'own':'bought'}${it.held?'':' off'}" onclick="${own?`openRoastDetail('${r.id}')`:`openRbForm('${r.id}')`}">
-    <div class="rbi-top">${own?'<span class="rbi-tag">🔥 직접 로스팅</span>':`<span class="rb-shop">${rbEsc(r.roastery||'구매')}</span>`}<b>${rbEsc(head)}</b>${stBadge}</div>
+    <div class="rbi-top">${own?'<span class="rbi-tag">🔥 직접 로스팅</span>':`<span class="rb-shop">${rbEsc(r.roastery||'구매')}</span>`}<b>${own?bdLink(rbEsc(head),'r',r.id):rbEsc(head)}</b>${stBadge}</div>
     ${metaH?`<div class="rbi-meta">${metaH}</div>`:''}
     ${it.frozen?`<div class="rb-frz">${rbEsc(frozenText(r))}</div>`:''}
     <div class="rbi-act" onclick="event.stopPropagation()">${acts}</div></div>`;

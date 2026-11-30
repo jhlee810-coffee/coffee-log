@@ -143,7 +143,7 @@ function ecSideCard(side){
       <button class="ec-bigbtn ghost" onclick="ecOpenManual('${side}')">직접 입력</button></div></div>`;
   }
   const meta=dcSelMetaHtml(s);   // 11/7 로스팅 · 3번 · 미디엄 DTR 12% · 손실 11.8% · 모드 2
-  return `<div class="ec-side"><div class="ec-side-hd"><span class="ec-badge">${side}</span><span class="ec-side-name">${ecEsc(ecAl(s))}</span></div>
+  return `<div class="ec-side"><div class="ec-side-hd"><span class="ec-badge">${side}</span><span class="ec-side-name">${s.roast_id?bdLink(ecEsc(ecAl(s)),'r',s.roast_id):s.rb_id?bdLink(ecEsc(ecAl(s)),'rb',s.rb_id):ecEsc(ecAl(s))}</span></div>
     <div class="ec-side-meta">${meta} · ${deg!=null?`<b>${_ec.date===today()?'오늘 ':''}${deg}일째</b>`:'일째 알 수 없음(로스팅 날짜 없음)'}${s.memo?`<br>메모: ${ecEsc(s.memo)}`:''}</div>
     <div class="ec-side-btns sm"><button class="btn2" onclick="ecOpenPick('${side}')">다시 고르기</button>
     <button class="btn2" onclick="ecOpenManual('${side}')">직접 수정</button></div></div>`;
@@ -324,14 +324,14 @@ function ecOpenPick(side){
 function ecRenderPickList(){
   const q=document.getElementById('ecPickSearch').value.trim().toLowerCase().replace(/\s+/g,'');
   const bm=ecBatchMap();
-  const list=(db.roasts||[]).map((r,i)=>({r,i})).filter(({r})=>!q||String(r.bean_name||'').toLowerCase().replace(/\s+/g,'').includes(q))
+  const list=(db.roasts||[]).map((r,i)=>({r,i})).filter(({r})=>!q||(String(r.bean_name||'')+roastAlias(r)).toLowerCase().replace(/\s+/g,'').includes(q))
     .sort((a,b)=>a.r.date<b.r.date?1:a.r.date>b.r.date?-1:b.i-a.i);
   const el=document.getElementById('ecPickList');
   if(!list.length){el.innerHTML='<div class="ec-hint" style="padding:14px 0">맞는 로스팅 기록이 없어요. 검색어를 지우거나 "직접 입력"을 써 주세요.</div>';return;}
   el.innerHTML=list.slice(0,80).map(({r})=>{
     const dtr=ecRoastDTR(r),loss=ecRoastLoss(r);
     const meta=[r.mode?r.mode+'번 모드':'',dtr?'DTR '+dtr+'%':'',ecLossTxt({roast_id:r.id,loss})].filter(Boolean).join(' · ');
-    return `<div class="ec-pick-item" onclick="ecChooseRoast('${r.id}')"><div class="ec-pi-top"><span>${ecMD(r.date)}</span><b>${ecEsc(r.bean_name)}</b></div><div class="ec-pi-meta">${meta}</div></div>`;
+    return `<div class="ec-pick-item" onclick="ecChooseRoast('${r.id}')"><div class="ec-pi-top"><b>${ecEsc(batchLabel(r))}</b></div><div class="ec-pi-meta">${meta}</div></div>`;
   }).join('')+(list.length>80?`<div class="ec-hint">최근 80개만 보여요. 생두 이름으로 걸러 보세요.</div>`:'');
 }
 function ecSnapRoast(r){

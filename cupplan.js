@@ -172,7 +172,7 @@ function cpOpenEditor(){
 function cpSideHtml(i,side){
   const it=_cpEdit.items[i],k=side==='A'?'a':'b',r=cpRoast(it[k+'_roast_id']);
   return `<div class="cp-side"><span class="ec-badge">${side}</span><select class="sel" onchange="cpSetRoast(${i},'${k}',this.value)">${cpRoastOptions(it[k+'_roast_id'])}</select></div>
-    ${r?`<div class="cp-info">${ecEsc(r.bean_name)} · ${ecEsc(cpRoastInfo(r).split(' · ').slice(1).join(' · '))}</div>`
+    ${r?`<div class="cp-info">${ecEsc(roastAlias(r))} · ${ecEsc(cpRoastInfo(r).split(' · ').slice(1).join(' · '))}</div>`
        :`<div class="pl-warn">⚠ ${it[k+'_ref']?`"${ecEsc(it[k+'_ref'])}" — 로스팅 기록에서 찾지 못했어요. `:''}직접 골라 주세요</div>`}`;
 }
 function cpRenderEditor(){

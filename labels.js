@@ -56,7 +56,7 @@ function lbNum(v){const n=parseFloat(v);return isNaN(n)?'':String(+n.toFixed(2))
 
 /* ── 라벨에 넣을 데이터 ── */
 function lbBeanData(b){
-  return {name:b.name||'',shop:lbShopName(b.shop),regionFarm:String(b.region||'').replace(/\s*\/\s*/g,' · '),altitude:lbAlt(b.altitude),
+  return {name:b.name||'',alias:typeof beanAliasFull==='function'?beanAliasFull(b):'',shop:lbShopName(b.shop),regionFarm:String(b.region||'').replace(/\s*\/\s*/g,' · '),altitude:lbAlt(b.altitude),
     variety:lbList(b.variety),process:lbProc(b.process),notes:lbNotes(b.cup_notes),price:lbNum(b.price)};
 }
 function lbRoastData(r){
@@ -66,7 +66,7 @@ function lbRoastData(r){
   let loss=r.loss_pct;
   if(!loss&&+r.input_g>0&&+r.output_g>0)loss=((+r.input_g-+r.output_g)/+r.input_g*100).toFixed(1);
   let lvl='';try{lvl=(typeof roastZone==='function'?roastZone(r):'')||r.roast_level||(typeof dtrToLevel==='function'&&dtr?dtrToLevel(dtr):'');}catch(e){}
-  return {date:lbDate(r.date),batch:r.batch_no?'#'+r.batch_no:'',md,level:lbLevel3(lvl),pop:r.pop_elapsed||'—',total:r.total_time||'—',
+  return {date:lbDate(r.date),alias:typeof roastAlias==='function'?roastAlias(r):'',batch:r.batch_no?`${alMD(r.date)} · ${r.batch_no}번`:alMD(r.date),md,level:lbLevel3(lvl),pop:r.pop_elapsed||'—',total:r.total_time||'—',
     loss:loss?loss+'%':'—',out:r.output_g?r.output_g+'g':'—'};
 }
 /* 로스팅 단계를 라벨에는 세 가지로만: 울트라 라이트·라이트 → 라이트 / 라이트-미디엄·미디엄·미디엄-다크 → 미디엄 / 다크 → 다크 */
@@ -80,10 +80,10 @@ function lbLevel3(name){
 }
 function lbVacRoastData(r,g){
   const b=(typeof beanOfRoast==='function'?beanOfRoast(r):null)||{};
-  return {name:b.name||r.bean_name||'',date:lbDate(r.date),g:g+'g',notes:lbNotes(b.cup_notes)};
+  return {name:b.name||r.bean_name||'',alias:typeof roastAlias==='function'?roastAlias(r):'',date:lbDate(r.date),g:g+'g',notes:lbNotes(b.cup_notes)};
 }
 function lbVacRbData(b,g){
-  return {roastery:lbShopName(b.roastery),name:b.name||'',date:lbDate(b.roast_date),g:g+'g',notes:lbNotes(b.cup_notes)};
+  return {roastery:lbShopName(b.roastery),name:b.name||'',alias:typeof rbAlias==='function'?rbAlias(b):'',date:lbDate(b.roast_date),g:g+'g',notes:lbNotes(b.cup_notes)};
 }
 
 /* ── 디자인 마크업 (design/labels 의 인라인 스타일 그대로) ── */
@@ -91,7 +91,7 @@ const lbFit=(cap,val)=>`<div style="display:flex;flex-direction:column"><div sty
 function lbHtmlBean(d){
   return `<div class="lb-root" style="width:720px;height:400px;box-sizing:border-box;background:#ffffff;color:#000000;${LB_FONT}display:flex;flex-direction:column;overflow:hidden">
 <div style="background:#000000;color:#ffffff;padding:18px 32px 16px;display:flex;justify-content:space-between;align-items:flex-end;gap:16px">
-<div data-fit="2" data-min="30" style="${LB_WRAP}font-size:44px;font-weight:900;line-height:1.1;letter-spacing:-0.5px">${lbEsc(d.name)}</div>
+<div style="display:flex;flex-direction:column;gap:4px;min-width:0"><div data-fit="2" data-min="30" style="${LB_WRAP}font-size:44px;font-weight:900;line-height:1.1;letter-spacing:-0.5px">${lbEsc(d.name)}</div>${d.alias?`<div data-fit="1" data-min="22" style="font-size:28px;font-weight:700;line-height:1.15;white-space:nowrap">${lbEsc(d.alias)}</div>`:''}</div>
 <div style="display:flex;gap:14px;font-size:26px;font-weight:700;line-height:1.1;white-space:nowrap;margin-bottom:2px"><span style="${lbShopStyle(d.shop,600,30)}">${lbEsc(d.shop)}</span>${d.price?`<span>${lbEsc(d.price)}</span>`:''}</div>
 </div>
 <div style="flex-grow:1;padding:16px 32px 0;display:grid;grid-template-columns:minmax(0,1fr) fit-content(300px);column-gap:28px;row-gap:20px;align-content:start">
@@ -107,10 +107,11 @@ function lbHtmlRoast(d){
   const row=(k,v)=>`<div style="display:flex;gap:6px"><span style="flex:none;width:62px;font-weight:500">${k}</span><span style="font-weight:700;white-space:nowrap">${lbEsc(v)}</span></div>`;
   return `<div class="lb-root" style="width:400px;height:240px;box-sizing:border-box;background:#ffffff;color:#000000;${LB_FONT}padding:18px 24px 20px;display:flex;flex-direction:column;overflow:hidden">
 <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
-<div style="font-size:42px;font-weight:900;line-height:1.05;letter-spacing:-1px;white-space:nowrap">${lbEsc(d.date)}</div>
-<div style="font-size:24px;font-weight:700;white-space:nowrap">${lbEsc(d.batch)}</div>
+<div data-fit="1" data-min="30" style="font-size:42px;font-weight:900;line-height:1.05;letter-spacing:-1px;white-space:nowrap">${lbEsc(d.date)}</div>
+<div data-fit="1" data-min="20" style="font-size:24px;font-weight:700;white-space:nowrap">${lbEsc(d.batch)}</div>
 </div>
-<div style="margin-top:12px;display:flex;justify-content:space-between;align-items:baseline;gap:10px;border-bottom:3px solid #000000;padding-bottom:6px">
+${d.alias?`<div data-fit="1" data-min="20" style="margin-top:6px;font-size:26px;font-weight:700;line-height:1.15;white-space:nowrap">${lbEsc(d.alias)}</div>`:''}
+<div style="margin-top:${d.alias?'6':'12'}px;display:flex;justify-content:space-between;align-items:baseline;gap:10px;border-bottom:3px solid #000000;padding-bottom:6px">
 <div data-fit="1" data-min="24" style="font-size:32px;font-weight:900;line-height:1.1;white-space:nowrap">${lbEsc(d.md)}</div>
 ${d.level?`<div style="font-size:28px;font-weight:900;line-height:1.1;white-space:nowrap">${lbEsc(d.level)}</div>`:''}
 </div>
@@ -122,6 +123,7 @@ ${row('1팝',d.pop)}${row('총',d.total)}${row('손실',d.loss)}${row('최종',d
 function lbHtmlVac(d){
   return `<div class="lb-root" style="width:400px;height:240px;box-sizing:border-box;background:#ffffff;color:#000000;${LB_FONT}padding:16px 24px 16px;display:flex;flex-direction:column;gap:6px;overflow:hidden">
 <div data-fit="2" data-min="24" style="${LB_WRAP}font-size:28px;font-weight:900;line-height:1.15;letter-spacing:-0.5px">${lbEsc(d.name)}</div>
+${d.alias?`<div data-fit="1" data-min="20" style="font-size:24px;font-weight:700;line-height:1.15;white-space:nowrap">${lbEsc(d.alias)}</div>`:''}
 <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;border-bottom:3px solid #000000;padding-bottom:5px">
 <div style="font-size:26px;font-weight:700;line-height:1.2;white-space:nowrap">${lbEsc(d.date)}</div>
 <div style="font-size:24px;font-weight:700;white-space:nowrap">${lbEsc(d.g)}</div>
@@ -133,6 +135,7 @@ function lbHtmlVacb(d){
   return `<div class="lb-root" style="width:400px;height:240px;box-sizing:border-box;background:#ffffff;color:#000000;${LB_FONT}padding:14px 24px 14px;display:flex;flex-direction:column;gap:5px;overflow:hidden">
 <div data-fit="1" data-min="24" style="font-size:24px;font-weight:700;line-height:1.2;white-space:nowrap;${lbShopStyle(d.roastery,500,30)}">${lbEsc(d.roastery)}</div>
 <div data-fit="2" data-min="24" style="${LB_WRAP}font-size:28px;font-weight:900;line-height:1.15;letter-spacing:-0.5px">${lbEsc(d.name)}</div>
+${d.alias?`<div data-fit="1" data-min="20" style="font-size:24px;font-weight:700;line-height:1.15;white-space:nowrap">${lbEsc(d.alias)}</div>`:''}
 <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;border-bottom:3px solid #000000;padding-bottom:5px">
 <div style="font-size:26px;font-weight:700;line-height:1.2;white-space:nowrap">${lbEsc(d.date)}</div>
 <div style="font-size:24px;font-weight:700;white-space:nowrap">${lbEsc(d.g)}</div>
@@ -580,14 +583,14 @@ function lbSaveImage(){
 /* ── 버튼에서 부르는 진입점 ── */
 function lbBeanLabel(id){
   const b=(db.beans||[]).find(x=>x.id===id);if(!b)return;
-  lbOpenPreview(`생두 라벨 · ${b.name}`,()=>[{type:'bean',d:lbBeanData(b),qty:1}]);
+  lbOpenPreview(`생두 라벨 · ${beanAliasFull(b)}`,()=>[{type:'bean',d:lbBeanData(b),qty:1}]);
 }
 function lbPlanItems(){return (typeof _planEdit!=='undefined'&&_planEdit&&_planEdit.items)||((typeof planGet==='function'&&planGet())||{items:[]}).items;}
 function lbPlanLabel(i){
   const it=lbPlanItems()[i];if(!it)return;
   const b=typeof planBean==='function'?planBean(it):null;
   if(!b){alert('이 배치의 생두를 목록에서 먼저 골라 주세요.');return;}
-  lbOpenPreview(`생두 라벨 · ${i+1}번 배치 · ${b.name}`,()=>[{type:'bean',d:lbBeanData(b),qty:1}]);
+  lbOpenPreview(`생두 라벨 · 계획 ${i+1}번 · ${beanAliasFull(b)}`,()=>[{type:'bean',d:lbBeanData(b),qty:1}]);
 }
 function lbPlanAll(){
   const items=lbPlanItems().filter(it=>it.status!=='skip');
@@ -609,7 +612,7 @@ function lbVacOpen(kind,id,mode,norec){
   const remain=kind==='rb'?boughtRemainG(r):ownRemainG(r),cfg=lbCfg();
   const g=mode==='frz'?(LB_FRZ_G.includes(+cfg.vacG)?+cfg.vacG:15):(+cfg.giftG>0?+cfg.giftG:50);
   const v={mode,kind,id,remain,norec:!!norec,g,total:remain,qty:1,all:false};
-  const name=kind==='rb'?r.name:(r.bean_name||'');
+  const name=kind==='rb'?rbAlias(r):roastAlias(r);
   lbOpenPreview(`${mode==='frz'?'진공·냉동':'나눔'} 라벨 · ${name}`,lbVacJobs,v);
 }
 /* ── 로스팅 저장하면 자동 출력 (roasts.js saveRoast 에서 부름) ── */
@@ -643,7 +646,7 @@ function lbAfterRoastSave(id){
 /* 빈본 타이머(iframe) 시작 화면의 [🏷 라벨] 버튼 → 선택한 생두의 생두 정보 라벨 미리보기 */
 window.addEventListener('message',e=>{
   if(e.origin!==location.origin||!e.data||e.data.type!=='label_bean')return;
-  const b=(db.beans||[]).find(x=>x.name===e.data.bean_name);
+  const b=(e.data.bean_id&&(db.beans||[]).find(x=>x.id===e.data.bean_id))||(db.beans||[]).find(x=>x.name===e.data.bean_name);
   if(b)lbBeanLabel(b.id);
 });
 

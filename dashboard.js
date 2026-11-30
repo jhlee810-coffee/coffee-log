@@ -135,7 +135,7 @@ function renderDash(){
       const cs=cups.filter(c=>c.bean_info&&c.bean_info.rb_id===b.id);
       const myAdv=advAll.filter(a=>a.rbid===b.id);
       return {score:o.score,html:`<div class="dash-bean" onclick="openDailyCupRb('${b.id}')">
-      <div class="dash-bean-top"><b>${dashEsc(rbAlias(b)+(b.roast_date?' '+dashMD(b.roast_date):''))}</b>${badgeHtml(o,frzMark(myAdv))}</div>
+      <div class="dash-bean-top"><b>${bdLink(dashEsc(rbAlias(b)+(b.roast_date?' '+dashMD(b.roast_date):'')),'rb',b.id)}</b>${badgeHtml(o,frzMark(myAdv))}</div>
       <div class="dash-bean-sub"><span class="rb-shop">${dashEsc(b.roastery||'구매')}</span> ${dashMD(b.roast_date)} 로스팅</div>${dashCupLine(cs,'이 원두')}</div>`};
     }
     const r=ownRoasts[i];if(!r)return null;
@@ -144,7 +144,7 @@ function renderDash(){
     const idTxt=[roastDescHtml(r,false),r.mode?dashEsc('모드 '+r.mode):''].filter(Boolean).join(' · ');
     const lossH='';
     return {score:o.score,html:`<div class="dash-bean" onclick="openDailyCupRoast('${r.id}')">
-      <div class="dash-bean-top"><b>${batchLabelHtml(r)}</b>${badgeHtml(o,frzMark(myAdv))}</div>
+      <div class="dash-bean-top"><b>${bdLink(batchLabelHtml(r),'r',r.id)}</b>${badgeHtml(o,frzMark(myAdv))}</div>
       <div class="dash-bean-sub">${idTxt}${lossH?' · '+lossH:''}
         <button class="dash-done" onclick="event.stopPropagation();dashMarkDone('${r.id}')">다 마심</button></div>${dashCupLine(cs,'이 배치')}</div>`};
   }).filter(Boolean);

@@ -224,3 +224,10 @@ function batchLabelHtml(r){
   const z=roastZone(r),lc=typeof levelColor==='function'?levelColor(z):'inherit';
   return alEsc([roastAlias(r)+(r.date?' '+alMD(r.date):''),r.batch_no?r.batch_no+'번':''].filter(Boolean).join(' · '))+(z?` · <b class="zn" style="color:${lc}">${alEsc(z)}</b>`:'');
 }
+
+/* 빈본 타이머(iframe)로 보내는 생두·로스팅 목록 — 별칭·구간을 미리 계산해서 붙임 (타이머는 따로 계산하지 않음) */
+function timerPayload(){
+  return {beans:(db.beans||[]).map(b=>({...b,_alias:beanAliasFull(b)})),
+    roasts:(db.roasts||[]).map(r=>({...r,_zone:roastZone(r)})),
+    levels:typeof ROAST_LEVELS!=='undefined'?ROAST_LEVELS.map(l=>({min:l.min,label:l.label})):[]};
+}

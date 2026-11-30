@@ -64,33 +64,73 @@ const SHEET_CELL_MAX=50000;
 function _b64FromBytes(u8){let s='';for(let i=0;i<u8.length;i+=0x8000)s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));return btoa(s);}
 function _bytesFromB64(b){const s=atob(b),u8=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u8[i]=s.charCodeAt(i);return u8;}
 async function _pipe(u8,stream){return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(stream)).arrayBuffer());}
+function _hanOff(){try{return localStorage.getItem('cl_han_off')==='1';}catch(e){return false;}}
 async function packForSheets(obj){
   const json=JSON.stringify(obj);
   if(typeof CompressionStream==='undefined')return json;
   try{
-    const z=_b64FromBytes(await _pipe(new TextEncoder().encode(json),new CompressionStream('deflate-raw')));
+    const u8=await _pipe(new TextEncoder().encode(json),new CompressionStream('deflate-raw'));
+    // 2026-11-30: 한글 13비트 문자로 (base64 보다 글자 수가 절반 아래). 이 기기에서 확인에 실패한 적이 있으면 옛 base64
+    const env=(!_hanOff()&&typeof han13Encode==='function')
+      ?{_z:han13Encode(u8),_enc:'deflate-raw-han13',_n:u8.length,_savedAt:obj._savedAt||0}
+      :{_z:_b64FromBytes(u8),_enc:'deflate-raw-b64',_savedAt:obj._savedAt||0};
     // 다시 풀어서 원본과 같은지 확인 — 다르면 압축 안 하고 보냄
-    if(await unpackZ(z)!==json)return json;
-    return JSON.stringify({_z:z,_enc:'deflate-raw-b64',_savedAt:obj._savedAt||0});
+    if(await unpackEnv(env)!==json)return json;
+    return JSON.stringify(env);
   }catch(e){console.warn('압축 실패, 원본 전송:',e);return json;}
 }
 async function unpackZ(z){return new TextDecoder().decode(await _pipe(_bytesFromB64(z),new DecompressionStream('deflate-raw')));}
+async function unpackEnv(env){   // {_z,_enc,_n} → JSON 글자
+  const u8=env._enc==='deflate-raw-han13'?han13Decode(env._z,env._n):_bytesFromB64(env._z);
+  return new TextDecoder().decode(await _pipe(u8,new DecompressionStream('deflate-raw')));
+}
 async function unpackFromSheets(data){
-  if(data&&data._z)return JSON.parse(await unpackZ(data._z));
+  if(data&&data._z)return JSON.parse(await unpackEnv(data));
   return data;
 }
 
-async function pushToSheets(){
+/* 클라우드로 보낼 사본 (2026-11-30): slim.js 로 얇게 → 되돌려서 원래와 같은지 검사 → 같을 때만 얇은 걸 보냄(아니면 꽉 찬 것) */
+function cloudCopy(){
+  try{
+    const sl=slimDB(db),back=fatDB(JSON.parse(JSON.stringify(sl)));
+    const diffs=slCompare(db,back,['summary']);
+    const cnt=o=>Object.keys(o).filter(k=>Array.isArray(o[k])).map(k=>k+':'+o[k].length).sort().join(',');
+    if(!diffs.length&&cnt(db)===cnt(back))return {obj:sl,slim:true};
+    console.warn('얇은 사본 검사 실패 → 꽉 찬 사본으로 보냄',diffs.slice(0,5));
+  }catch(e){console.warn('얇은 사본 만들기 실패 → 꽉 찬 사본으로 보냄',e);}
+  return {obj:db,slim:false};
+}
+const _sleep=ms=>new Promise(r=>setTimeout(r,ms));
+/* 한글 인코딩이 Sheets 를 거쳐도 멀쩡한지 이 기기에서 한 번 확인 (보낸 뒤 다시 읽어 글자 수·시각·개수 비교). 안 맞으면 base64 로 되돌려 다시 보냄 */
+async function verifyHanOnce(savedAt,expectCnt){
+  try{if(localStorage.getItem('cl_han_ok')==='1')return true;}catch(e){}
+  await _sleep(1500);
+  let ok=false;
+  try{
+    const res=await fetch(GAS_URL+'?t='+Date.now());const j=await res.json();
+    const r=fatDB(await unpackFromSheets(j.data));
+    ok=!!r&&r._savedAt===savedAt&&['beans','roasts','dailycups','easycups'].every(k=>(r[k]||[]).length===expectCnt[k]);
+  }catch(e){console.warn('클라우드 확인 실패',e);}
+  try{localStorage.setItem(ok?'cl_han_ok':'cl_han_off','1');}catch(e){}
+  return ok;
+}
+async function pushToSheets(retry){
   // 안전장치 (2026-11-07): 생두·로스팅이 하나도 없는 데이터는 절대 클라우드에 올리지 않음
   // (기기 저장소가 비었는데 동기화가 실패한 상태에서 빈 데이터로 덮어쓰는 사고 방지)
   if(!(db&&((db.beans||[]).length||(db.roasts||[]).length))){console.warn('빈 데이터라 업로드 안 함');return;}
   try{
-    const body=await packForSheets(db);
+    const cc=cloudCopy();
+    const body=await packForSheets(cc.obj);
     if(body.length>SHEET_CELL_MAX){
       console.warn('Sheets 셀 한도 초과:',body.length);
       document.getElementById('saveInd').textContent='⚠ 클라우드 용량 초과 — 이 기기에만 저장됨';
     }
+    window._lastCloudChars=body.length;
     await fetch(GAS_URL,{method:'POST',body,headers:{'Content-Type':'text/plain'}});
+    if(body.includes('deflate-raw-han13')&&!retry){
+      const exp={};['beans','roasts','dailycups','easycups'].forEach(k=>exp[k]=(db[k]||[]).length);
+      if(!(await verifyHanOnce(db._savedAt,exp))){console.warn('한글 인코딩 확인 실패 → base64 로 다시 보냄');await pushToSheets(true);}
+    }
   }catch(e){console.warn('Sheets 저장 실패:',e);}
 }
 
@@ -100,7 +140,7 @@ async function syncFromSheets(){
     const res=await fetch(GAS_URL+'?t='+Date.now());
     const json=await res.json();
     if(json.ok&&json.data){
-      const remote=await unpackFromSheets(json.data);  // 풀기 실패 시 catch로 → 로컬 데이터 유지
+      const remote=fatDB(await unpackFromSheets(json.data));  // 풀기 실패 시 catch로 → 로컬 데이터 유지 (얇은 사본이면 꽉 찬 모양으로 되돌림, slim.js)
       if(!remote||!Array.isArray(remote.beans))throw new Error('클라우드 데이터 형식 이상');
       const remoteAt=remote._savedAt||0;
       const localAt=db._savedAt||0;
@@ -165,7 +205,7 @@ function importData(input){
   const reader=new FileReader();
   reader.onload=function(e){
     try{
-      const parsed=JSON.parse(e.target.result);
+      const parsed=fatDB(JSON.parse(e.target.result));   // 맥미니 백업(얇은 사본)도 받음
       if(!parsed.beans)throw new Error('올바른 백업 파일이 아닙니다');
       if(!confirm(`데이터를 가져오면 현재 기기의 데이터가 덮어씌워집니다.\n생두 ${(parsed.beans||[]).length}개 / 로스팅 ${(parsed.roasts||[]).length}개 / 커핑 ${(parsed.cuppings||[]).length}개\n\n계속하시겠습니까?`))return;
       parsed._savedAt=Date.now(); /* 가져온 데이터가 클라우드보다 항상 최신으로 인식되도록 */
@@ -194,13 +234,13 @@ function showTab(name,el){
   if(name==='timer'){
     const fr=document.getElementById('timerFrame');
     if(!fr.getAttribute('src')){
-      fr.src='binbon_timer.html?v=20261130b';
+      fr.src='binbon_timer.html?v=20261130e';
       fr.addEventListener('load',function(){
-        fr.contentWindow.postMessage({type:'beans_list',beans:db.beans,roasts:db.roasts,tastes:window.roastTasteMap?roastTasteMap():{},notes:window.ntDirMap?ntDirMap():{}},'*');
+        fr.contentWindow.postMessage({type:'beans_list',...timerPayload(),tastes:window.roastTasteMap?roastTasteMap():{},notes:window.ntDirMap?ntDirMap():{}},'*');
         if(window.planApplyToTimer)setTimeout(()=>planApplyToTimer(true),150);
       },{once:true});
     } else {
-      fr.contentWindow.postMessage({type:'beans_list',beans:db.beans,roasts:db.roasts,tastes:window.roastTasteMap?roastTasteMap():{},notes:window.ntDirMap?ntDirMap():{}},'*');
+      fr.contentWindow.postMessage({type:'beans_list',...timerPayload(),tastes:window.roastTasteMap?roastTasteMap():{},notes:window.ntDirMap?ntDirMap():{}},'*');
       if(window.planApplyToTimer)setTimeout(()=>planApplyToTimer(),150);
     }
     if(window.renderPlanBar){renderPlanBar();planCheckRemote();setTimeout(sizeTimerFrame,50);}

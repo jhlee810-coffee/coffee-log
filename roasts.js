@@ -93,7 +93,7 @@ function updateBatchHint(dateChanged){
   if(g)txt=g.from==='end'?`직전 ${g.prev.batch_no}번째 배치 끝 ${g.prev.end_time} → 이번 시작 ${tmp.start_time} · <b>${g.min}분 휴식</b>`
                          :`직전 ${g.prev.batch_no}번째 배치 시작 ${g.prev.start_time} → 이번 시작 ${tmp.start_time} · <b>${g.min}분</b>`;
   const dup=sameDayRoasts(date,id).filter(o=>+o.batch_no===+bnEl.value&&bnEl.value);
-  if(dup.length)txt+=(txt?'<br>':'')+`⚠ 같은 날 ${bnEl.value}번째 배치가 이미 있어요 (${dup[0].bean_name})`;
+  if(dup.length)txt+=(txt?'<br>':'')+`⚠ 같은 날 ${bnEl.value}번 배치가 이미 있어요 (${roastAlias(dup[0])})`;
   document.getElementById('rf_gap').innerHTML=txt;
 }
 
@@ -191,7 +191,7 @@ function renderRoasts(){
         ${st?`<span class="rst-bdg">${roastStateLabel(st)}</span>`:''}
         <div style="margin-left:auto"><button class="btn2" onclick="event.stopPropagation();editRoast('${r.id}')">수정</button></div>
       </div>
-      <div class="rbean-name">${batchLabelHtml(r)}</div>
+      <div class="rbean-name">${bdLink(batchLabelHtml(r),'r',r.id)}</div>
       <div class="rbean-full">${r.bean_name}</div>
       ${r.frozen?`<div class="rb-frz">${frozenText(r)}</div>`:''}
       ${(()=>{const bl=batchLine(r);return bl?`<div class="rbatch-line">${bl}</div>`:'';})()}
@@ -255,7 +255,7 @@ function openRoastDetail(id){
       ${b.memo?`<div class="rd-brew-memo">"${b.memo}"</div>`:''}
     </div>`;
   }).join('');
-  document.getElementById('rdTitle').innerHTML=`<span style="font-size:12px;color:var(--muted);font-family:'DM Sans',sans-serif;font-weight:500;letter-spacing:.05em">${r.date}</span><br>${batchLabelHtml(r)}<div class="rbean-full">${r.bean_name}</div>`;
+  document.getElementById('rdTitle').innerHTML=`<span style="font-size:12px;color:var(--muted);font-family:'DM Sans',sans-serif;font-weight:500;letter-spacing:.05em">${r.date}</span><br>${bdLink(batchLabelHtml(r),'r',r.id)}<div class="rbean-full">${r.bean_name}</div>`;
   document.getElementById('rdContent').innerHTML=`
     <div class="ds">
       <div class="dstitle">생두 정보</div>
@@ -392,12 +392,12 @@ function openRoastForm(id, prefill){
   const r=id?db.roasts.find(x=>x.id===id):{};
   const p=prefill||{};
   // 생두는 목록에서 고르기만 (값 = 생두 ID). 재고 있는 것 먼저, 소진은 아래
-  const curB=id?beanOfRoast(r):(p.bean_name?db.beans.find(b=>b.name===p.bean_name):null);
+  const curB=id?beanOfRoast(r):((p.bean_id&&db.beans.find(b=>b.id===p.bean_id))||(p.bean_name?db.beans.find(b=>b.name===p.bean_name):null));
   const esc=s=>String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
   const on=db.beans.filter(b=>b.status!=='소진'),off=db.beans.filter(b=>b.status==='소진');
   document.getElementById('f_rb').innerHTML='<option value="">선택...</option>'+
-    on.map(b=>`<option value="${b.id}">${esc(b.name)}${b.lot_label?' ('+esc(b.lot_label)+')':''}</option>`).join('')+
-    (off.length?`<optgroup label="소진">${off.map(b=>`<option value="${b.id}">${esc(b.name)}${b.lot_label?' ('+esc(b.lot_label)+')':''}</option>`).join('')}</optgroup>`:'');
+    on.map(b=>`<option value="${b.id}">${esc(beanAliasFull(b))} · ${esc(b.name)}</option>`).join('')+
+    (off.length?`<optgroup label="소진">${off.map(b=>`<option value="${b.id}">${esc(beanAliasFull(b))} · ${esc(b.name)}</option>`).join('')}</optgroup>`:'');
   document.getElementById('rfId').value=id||'';
   document.getElementById('f_rd').value=r.date||p.date||today();
   document.getElementById('f_rb').value=curB?curB.id:'';

@@ -55,7 +55,7 @@ function renderPlanBar(){
     if(i<0) html=`<div class="pb-row"><span class="pb-t">✓ 오늘 계획 끝 (${done}/${n})</span>${btn('✎','openPlanEditor()')}</div>`;
     else if(_planOffOnce) html=`<div class="pb-row off"><span class="pb-t">✋ 계획 밖 1회 — 저장하면 계획으로</span>${btn('취소',"_planOffOnce=false;_planAppliedKey='';renderPlanBar();planApplyToTimer()")}</div>`;
     else{const it=p.items[i];
-      html=`<div class="pb-row"><span class="pb-t">📋 다음 <b>${i+1}/${n}</b> ${planEsc(planItemText(it))}</span>${btn('건너뛰기','planSkip()')}${btn('목록','openPlanEditor()')}</div>`+
+      html=`<div class="pb-row"><span class="pb-t">📋 다음 <b>${i+1}/${n}</b> ${(()=>{const t=planItemText(it),sh=planShort(it),bb=planBean(it);return bb?bdLink(planEsc(sh),'b',bb.id)+planEsc(t.slice(sh.length)):planEsc(t);})()}</span>${btn('건너뛰기','planSkip()')}${btn('목록','openPlanEditor()')}</div>`+
         (it.note?`<div class="pb-note">${planEsc(it.note)}</div>`:'');}
   }
   el.innerHTML=html;
@@ -89,7 +89,7 @@ function planApplyToTimer(force){
   if(!force&&_planAppliedKey===key)return;
   const fr=document.getElementById('timerFrame');if(!fr||!fr.contentWindow||!fr.getAttribute('src'))return;
   const it=p.items[i];
-  fr.contentWindow.postMessage({type:'plan_apply',bean_name:planBeanName(it),mode:+it.mode,dtr:+it.dtr,ej:planHasEj(it)?+it.ej:null,input_g:String(it.input_g||120),cap_pop:it.cap_pop==null||it.cap_pop===''?null:+it.cap_pop,cap_el:it.cap_el==null||it.cap_el===''?null:+it.cap_el,label:`계획 ${i+1}/${p.items.length}`},'*');
+  fr.contentWindow.postMessage({type:'plan_apply',bean_name:planBeanName(it),bean_id:(planBean(it)||{}).id||'',mode:+it.mode,dtr:+it.dtr,ej:planHasEj(it)?+it.ej:null,input_g:String(it.input_g||120),cap_pop:it.cap_pop==null||it.cap_pop===''?null:+it.cap_pop,cap_el:it.cap_el==null||it.cap_el===''?null:+it.cap_el,label:`계획 ${i+1}/${p.items.length}`},'*');
   _planAppliedKey=key;
 }
 let _planSaveT=null;
@@ -97,7 +97,7 @@ function planOnTimerSetup(d){
   const p=planGet();const i=planCurIdx(p);if(i<0||_planOffOnce)return;
   if(!_planAppliedKey||!_planAppliedKey.startsWith(p.date+'#'+i+'#'))return;   // 이 배치를 타이머에 넣기 전 상태(예전 설정)는 무시
   const it=p.items[i];
-  const b=(db.beans||[]).find(x=>x.name===d.bean_name);
+  const b=(d.bean_id&&(db.beans||[]).find(x=>x.id===d.bean_id))||(db.beans||[]).find(x=>x.name===d.bean_name);
   const nv={bean_id:b?b.id:it.bean_id,mode:+d.mode,dtr:+d.dtr,input_g:+d.input_g||it.input_g||120,ej:d.ej!=null?+d.ej:null};
   if(!d.bean_name)nv.bean_id=it.bean_id;
   const oej=planHasEj(it)?+it.ej:null;
@@ -138,8 +138,8 @@ function openPlanEditor(){
 }
 function planBeanOptions(sel){
   const esc=planEsc,on=(db.beans||[]).filter(b=>b.status!=='소진'),off=(db.beans||[]).filter(b=>b.status==='소진');
-  return '<option value="">생두 선택</option>'+on.map(b=>`<option value="${b.id}"${b.id===sel?' selected':''}>${esc(b.name)}</option>`).join('')+
-    (off.length?`<optgroup label="소진">${off.map(b=>`<option value="${b.id}"${b.id===sel?' selected':''}>${esc(b.name)}</option>`).join('')}</optgroup>`:'');
+  return '<option value="">생두 선택</option>'+on.map(b=>`<option value="${b.id}"${b.id===sel?' selected':''}>${esc(beanAliasFull(b))} · ${esc(b.name)}</option>`).join('')+
+    (off.length?`<optgroup label="소진">${off.map(b=>`<option value="${b.id}"${b.id===sel?' selected':''}>${esc(beanAliasFull(b))} · ${esc(b.name)}</option>`).join('')}</optgroup>`:'');
 }
 function planLeftG(beanId){
   const b=(db.beans||[]).find(x=>x.id===beanId);if(!b||typeof beanUsage!=='function')return null;

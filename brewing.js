@@ -327,7 +327,7 @@ function renderBrewLogs(){
       <div class="blhead">
         <div class="bldate">${b.date}</div>
         <div class="blinfo">
-          <div class="blbean">${b.bean_name}</div>
+          <div class="blbean">${nameAlias(b.bean_name)}</div>
           <div class="blchain">${chainStr}</div>
           ${degasHtml}
         </div>

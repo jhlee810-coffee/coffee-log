@@ -50,7 +50,7 @@ function beanCard(b){
   const sc=b.score_momos||b.score_wonderroom||'';
   return`<div class="bcard${isDimmed?' sogin':''}" style="border-top-color:${bc}" onclick="showBeanDetail('${b.id}')">
     <div class="bog" style="color:${bc}">${b.origin||'—'}</div>
-    <div class="bal">${beanAliasFull(b)}</div>
+    <div class="bal">${bdLink(alEsc(beanAliasFull(b)),'b',b.id)}</div>
     <div class="bnm">${b.name}</div>
     <div class="bsub">${[b.variety,b.process].filter(Boolean).join(' · ')||'&nbsp;'}</div>
     ${b.cup_notes?`<div class="bnote">${b.cup_notes}</div>`:''}
@@ -95,6 +95,7 @@ function showBeanDetail(id){
     ${(()=>{const cs=getCuppingsForBean(b.name);return cs.length?`<div class="ds"><div class="dstitle">커핑 히스토리</div>${cuppingMiniHtml(cs,b.name)}</div>`:''})()}
     <div style="display:flex;gap:8px;margin-top:4px">
       <button class="btn2" onclick="editBean('${b.id}');closeMo('moBeanDetail')">수정</button>
+      <button class="btn2" onclick="closeMo('moBeanDetail');openBoardBean('${b.id}')">📊 보드</button>
       <button class="btn2" onclick="closeMo('moBeanDetail');ntEditNote('${b.id}')">📝 노트</button>
       <button class="btn2" onclick="closeMo('moBeanDetail');lbBeanLabel('${b.id}')">🏷 생두 라벨</button>
       <button class="btnd" onclick="deleteBean('${b.id}')">삭제</button>
@@ -141,7 +142,7 @@ function checkSoldOutCandidates(){
       ?`구매 ${Math.round(+b.stock_initial)}g − 사용 ${Math.round(u.used)}g = 잔량 ≈ ${Math.max(0,Math.round(u.remaining))}g`
       :`로스팅 ${u.count}회 (사용 ≈ ${Math.round(u.used)}g, 구매량 미입력)`;
     return`<div class="so-row" id="so_${b.id}">
-      <div class="so-name">${b.name}</div><div class="so-why">${why}</div>
+      <div class="so-name">${beanAliasFull(b)} <small style="color:var(--muted);font-weight:400">${b.name}</small></div><div class="so-why">${why}</div>
       <div class="so-btns"><button class="btn btn-sm" onclick="answerSoldOut('${b.id}',true)">소진 처리</button>
       <button class="btn2" onclick="answerSoldOut('${b.id}',false)">아직 있음</button></div></div>`;
   }).join('');
@@ -153,7 +154,7 @@ function answerSoldOut(id,soldOut){
   else b.soldout_skip_used=beanUsage(b).used;
   saveDB();
   const row=document.getElementById('so_'+id);
-  if(row)row.innerHTML=`<div class="so-name">${b.name}</div><div class="so-why">${soldOut?'✓ 소진 처리됨':'✓ 보유 중으로 표시 — 다음 로스팅 후 다시 확인'}</div>`;
+  if(row)row.innerHTML=`<div class="so-name">${beanAliasFull(b)}</div><div class="so-why">${soldOut?'✓ 소진 처리됨':'✓ 보유 중으로 표시 — 다음 로스팅 후 다시 확인'}</div>`;
   try{renderBeans();}catch(e){}try{renderDash();}catch(e){}
   if(!soldOutCandidates().length)setTimeout(()=>closeMo('moSoldOut'),900);
 }
@@ -233,7 +234,7 @@ function openMDFill(){
 function mdFillRow(b){
   const mo=(b.moisture!=null&&b.moisture!==''?+b.moisture:BEAN_MOISTURE_DEFAULT),de=(b.density!=null&&b.density!==''?Math.round(+b.density):BEAN_DENSITY_DEFAULT);
   const mark=(b.moisture_set&&b.density_set)?'<span class="md-done">✓ 입력함</span>':(b.moisture_set||b.density_set)?'<span class="md-half">일부 입력</span>':'';
-  return `<div class="so-name">${b.name} ${mark}</div>
+  return `<div class="so-name">${beanAliasFull(b)} ${mark}</div>
     <div class="md-fill">
       <div><div class="md-lbl">수분율 %</div><div class="md-row"><button type="button" class="md-adj" onclick="mdFillAdj('${b.id}','mo',-0.1)">−0.1</button>
         <input class="inp md-inp" type="number" step="0.1" inputmode="decimal" value="${mo.toFixed(1)}" onchange="mdFillSet('${b.id}','mo',this.value)"><button type="button" class="md-adj" onclick="mdFillAdj('${b.id}','mo',0.1)">+0.1</button></div></div>
@@ -277,7 +278,7 @@ function stockFillRow(b,justSet){
   const u=beanUsage(b);
   const info=[u.count?`로스팅 ${u.count}회 · 사용 ≈ ${Math.round(u.used)}g`:'로스팅 기록 없음',b.status||'상태 없음'].join(' · ');
   const done=justSet?`<div class="so-why" style="color:var(--amber)">✓ ${justSet/1000}kg 저장 · 잔량 ≈ ${Math.max(0,Math.round(u.remaining))}g${u.remaining<SOLDOUT_REMAIN_G&&b.status!=='소진'?' (거의 다 씀 → 완료 후 소진 확인)':''}</div>`:'';
-  return`<div class="so-name">${b.name}${b.status==='소진'?' <span class="sogin-bdg">소진</span>':''}</div>
+  return`<div class="so-name">${beanAliasFull(b)}${b.status==='소진'?' <span class="sogin-bdg">소진</span>':''}</div>
     <div class="so-why">${info}</div>${done}
     <div class="alt-seg sf-kg">${KG_OPTS.map(k=>`<button type="button" class="${+b.stock_initial===k*1000?'on':''}" onclick="setStockFill('${b.id}',${k*1000})">${kgLabel(k)}</button>`).join('')}
       <button type="button" onclick="setStockFill('${b.id}',null)">직접</button></div>`;

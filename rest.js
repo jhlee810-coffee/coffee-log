@@ -282,7 +282,7 @@ function restAdvice(t){
   (db.roasts||[]).forEach(r=>{
     if(!held(r)||r.frozen||r.stock_state==='gift'||!r.date)return;
     const age=restDaysBetween(r.date,t);if(age==null||age<0)return;
-    const w=restForRoast(r),bean=D.beanById[r.bean_id]||{},name=typeof dashFullName==='function'?dashFullName(r.bean_name,bean.id?bean:null):r.bean_name;
+    const w=restForRoast(r),bean=D.beanById[r.bean_id]||{},name=typeof roastAlias==='function'?roastAlias(r):r.bean_name;
     const beanKey=r.bean_id||('n:'+r.bean_name),mine=restCupsOfRoast(r.id);
     const item={label:name,date:r.date,age,w,tab:'roasted',ids:[r.id]};
     const ek=endKind(age,w);if(ek){add(ek,r.date+'|'+beanKey,item);return;}

@@ -256,7 +256,7 @@ function _renderWizSetup(){
       .sort((a,b) => a[0].localeCompare(b[0], 'ko'))
       .map(([origin, beans]) =>
         `<optgroup label="${escQ(origin)}">${beans.map(b =>
-          `<option value="${escQ(b.name)}" ${cup.bean_name===b.name?'selected':''}>${b.name}</option>`
+          `<option value="${escQ(b.name)}" ${cup.bean_name===b.name?'selected':''}>${beanAliasFull(b)}</option>`
         ).join('')}</optgroup>`
       ).join('');
     const roastOpts = cup.bean_name
@@ -326,7 +326,7 @@ function _renderWizTimer(){
   const cupsRow = _wiz.cups.filter(c => c.bean_name).map(c => {
     const roast = c.roast_id ? db.roasts.find(r => r.id===c.roast_id) : null;
     return `<div class="wiz-tmr-cup">
-      <span class="wiz-tmr-cup-name">${c.bean_name}</span>
+      <span class="wiz-tmr-cup-name">${nameAlias(c.bean_name)}</span>
       ${roast ? `<span class="wiz-tmr-cup-roast">${roast.date}</span>` : ''}
     </div>`;
   }).join('');
@@ -443,7 +443,7 @@ function _renderWizScoring(scr){
     return `
       <div class="wiz-cup-card">
         <div class="wiz-cup-hd">
-          <span class="wiz-cup-name">${cup.bean_name}</span>
+          <span class="wiz-cup-name">${nameAlias(cup.bean_name)}</span>
           ${roast ? `<span class="wiz-cup-roast">${roastLabel(roast,serialMap)}</span>` : ''}
           ${bean.origin ? `<span class="wiz-cup-origin">${bean.origin}${bean.process?' · '+bean.process:''}</span>` : ''}
         </div>
@@ -705,7 +705,7 @@ function renderCupping(){
 }
 
 function cuppingCard(s){
-  const beanNames = s.cups.map(c => c.bean_name).filter(Boolean).join('  ·  ');
+  const beanNames = s.cups.map(c => nameAlias(c.bean_name)).filter(Boolean).join('  ·  ');
   const isDraft = s.status === 'draft' ||
     (!s.status && !s.cups.some(c => calcCupTotal(c) > 0));
 
@@ -781,7 +781,7 @@ function openCuppingDetail(id){
 
     return `<div class="cdet-cup">
       <div class="cdet-cup-head">
-        <span class="cdet-cup-name">${c.bean_name}</span>
+        <span class="cdet-cup-name">${nameAlias(c.bean_name)}</span>
         ${roast ? `<span class="cdet-cup-roast">${roastLabel(roast,serialMap)}</span>` : ''}
         ${total>0 ? `<span class="cdet-cup-total">${total.toFixed(1)}</span>` : ''}
       </div>

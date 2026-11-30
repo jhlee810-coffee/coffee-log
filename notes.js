@@ -24,7 +24,7 @@ function ntMeta(){if(!db.notes_meta)db.notes_meta={version:0,imported_at:0};retu
 function ntMD(d){if(!d)return '';const p=String(d).split('-');return p.length===3?(+p[1])+'/'+(+p[2]):d;}
 function ntDays(a,b){const x=new Date(a),y=new Date(b);return isNaN(x)||isNaN(y)?null:Math.round((y-x)/864e5);}
 function ntBadge(st){return st?`<span class="nt-bdg ${NT_CLS[st]||'s3'}">${ntEsc(st)}</span>`:'';}
-function ntBeanName(id){const b=(db.beans||[]).find(x=>x.id===id);return b?b.name:'(없는 생두)';}
+function ntBeanName(id){const b=(db.beans||[]).find(x=>x.id===id);return b?beanAliasFull(b):'(없는 생두)';}
 function ntHasText(n){return !!(n&&(n.status||n.direction||n.next||n.reason));}
 
 /* ───────────── 생두 카드의 노트 (노트가 없으면 아무것도 안 보임) ───────────── */
