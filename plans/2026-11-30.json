@@ -1,0 +1,116 @@
+{
+ "date": "2026-11-30",
+ "version": 1,
+ "items": [
+  {
+   "bean_id": "mppb2wiqjww",
+   "bean": "케냐 카루만디 AA",
+   "mode": 8,
+   "dtr": 12,
+   "ej": 10,
+   "input_g": 120,
+   "gift": false,
+   "note": "케냐 자투리 섞음, 다크"
+  },
+  {
+   "bean_id": "mwiofn6rmsy",
+   "bean": "케냐 카구모 AA",
+   "mode": 2,
+   "dtr": 12,
+   "ej": 10,
+   "input_g": 120,
+   "gift": false,
+   "note": "최적"
+  },
+  {
+   "bean_id": "mszymug740d",
+   "bean": "케냐 은다로이니 AA TOP",
+   "mode": 2,
+   "dtr": 12,
+   "ej": 10,
+   "input_g": 120,
+   "gift": false,
+   "note": "미디엄"
+  },
+  {
+   "bean_id": "mszyic8wko7",
+   "bean": "케냐 이아가즈 AB AFCA 내셔널 TOH 1위",
+   "mode": 2,
+   "dtr": 12,
+   "ej": 30,
+   "input_g": 120,
+   "gift": false,
+   "note": "미디엄"
+  },
+  {
+   "bean_id": "6",
+   "bean": "페루 라 루쿠마 게이샤 워시드",
+   "mode": 2,
+   "dtr": 12,
+   "ej": 30,
+   "input_g": 120,
+   "gift": true,
+   "note": "많이 라이트"
+  },
+  {
+   "bean_id": "6",
+   "bean": "페루 라 루쿠마 게이샤 워시드",
+   "mode": 2,
+   "dtr": 12,
+   "ej": 30,
+   "input_g": 120,
+   "gift": true,
+   "note": "많이 라이트"
+  },
+  {
+   "bean_id": "mv1wnk99bcz",
+   "bean": "코스타리카 산타 테레사 2000 베토 SL28",
+   "mode": 2,
+   "dtr": 12,
+   "ej": 5,
+   "input_g": 120,
+   "gift": false,
+   "note": "집"
+  },
+  {
+   "bean_id": "mv1wnk99bcz",
+   "bean": "코스타리카 산타 테레사 2000 베토 SL28",
+   "mode": 2,
+   "dtr": 12,
+   "ej": 5,
+   "input_g": 120,
+   "gift": true,
+   "note": ""
+  },
+  {
+   "bean_id": "mv1wnk99bcz",
+   "bean": "코스타리카 산타 테레사 2000 베토 SL28",
+   "mode": 2,
+   "dtr": 12,
+   "ej": 5,
+   "input_g": 120,
+   "gift": true,
+   "note": ""
+  },
+  {
+   "bean_id": "mv1wnk99bcz",
+   "bean": "코스타리카 산타 테레사 2000 베토 SL28",
+   "mode": 2,
+   "dtr": 12,
+   "ej": 5,
+   "input_g": 120,
+   "gift": true,
+   "note": ""
+  },
+  {
+   "bean_id": "mv1wnk99bcz",
+   "bean": "코스타리카 산타 테레사 2000 베토 SL28",
+   "mode": 2,
+   "dtr": 12,
+   "ej": 5,
+   "input_g": 120,
+   "gift": true,
+   "note": ""
+  }
+ ]
+}
