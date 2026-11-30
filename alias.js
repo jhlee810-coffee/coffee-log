@@ -147,7 +147,7 @@ function alParse(x,isRb){
   else w=w.map(t=>AL_LATIN_KO[t.toLowerCase()]||t);
   // 관사(엘·라·로스…)는 뗌, 산타·벤사 같은 짧은 앞말은 다음 낱말과 붙임
   while(w.length>1&&AL_ARTICLE.has(w[0])){
-    if(/^(라|엘|로스|레스|델)/.test(w[1])){w=[w[0]+w[1]].concat(w.slice(2));break;}   // 엘 라우렐 → 엘라우렐 (라우렐만 남으면 관사처럼 보여서)
+    if(w[0]==='엘'&&/^라/.test(w[1])){w=[w[0]+w[1]].concat(w.slice(2));break;}   // 엘 라우렐 → 엘라우렐 (사용자 예시. 라우렐만 남으면 관사처럼 보여서)
     w.shift();
   }
   let core=w[0]||'';
