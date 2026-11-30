@@ -408,6 +408,66 @@ function migrate20261130b(){
   return true;
 }
 
+/* ── 2026-11-30 한 번만 (c): 카구모 세 개(id 5 · mv1wir3tnhd · mwiofn6rmsy)를 한 생두로 합침 ──
+   남길 id = mv1wir3tnhd, 이름 "케냐 카구모 AA", 별칭 케냐-카구모-W, 구매차수(group_name·lot_label) 없음.
+   구매량 = 세 개 합, 구매일 = 가장 이른 날, 결제 금액이 있으면 합해서 만원/kg 다시 계산. 비어 있는 칸은 나머지 두 개 값으로 채움(메모 등).
+   나머지 두 개를 가리키던 로스팅·계획·시음·노트·쉬운 커핑 원본 이름은 모두 남길 생두로 바꾸고, 지운 두 생두 기록은 localStorage 'fix20261130c_removed'에 남김.
+   전후 비교(생두 수·로스팅 수·카구모 배치 수·남은 양)는 localStorage 'fix20261130c_info' 와 console 에 남김. */
+const MIGRATION_20261130C='fix-20261130c';
+function migrate20261130c(){
+  if(!db||!Array.isArray(db.beans))return false;
+  db.migrations=db.migrations||[];
+  if(db.migrations.includes(MIGRATION_20261130C))return false;
+  const KEEP='mv1wir3tnhd',GONE=['5','mwiofn6rmsy'],NAME='케냐 카구모 AA',OLDNAME='케냐 카구모 AA 2026';
+  const keep=db.beans.find(b=>b.id===KEEP);
+  if(!keep)return false;   // 남길 생두가 없으면(동기화 전 등) 아무것도 안 하고 다음에 다시
+  const gone=db.beans.filter(b=>GONE.includes(b.id)),all=[keep,...gone];
+  const ids=new Set(all.map(b=>b.id));
+  const kagCount=()=>(db.roasts||[]).filter(r=>ids.has(r.bean_id)).length;
+  const remain=bs=>Math.round(bs.reduce((s,b)=>{const u=beanUsage(b);return s+(u.remaining==null?0:u.remaining);},0)*10)/10;
+  const before={beans:db.beans.length,roasts:(db.roasts||[]).length,kag_batches:kagCount(),kag_remaining_g:remain(all),kag_stock_initial:all.map(b=>b.stock_initial||'')};
+  const num=v=>parseFloat(v)||0;
+  // ① 값 합치기
+  const stock=all.reduce((s,b)=>s+num(b.stock_initial),0);
+  keep.stock_initial=stock>0?String(stock):keep.stock_initial;
+  const dates=all.map(b=>b.stock_date).filter(Boolean).sort();
+  if(dates.length)keep.stock_date=dates[0];
+  const pay=all.reduce((s,b)=>s+num(b.pay_amount),0);
+  if(pay>0){keep.pay_amount=String(Math.round(pay));if(stock>0)keep.price=String(+(pay/10000/(stock/1000)).toFixed(2));}
+  ['memo','region','variety','altitude','cup_notes','origin','shop','process'].forEach(k=>{if(!String(keep[k]||'').trim()){const o=gone.find(b=>String(b[k]||'').trim());if(o)keep[k]=o[k];}});
+  keep.name=NAME;keep.alias='케냐-카구모-W';
+  delete keep.group_name;delete keep.lot_label;delete keep.soldout_skip_used;
+  if(keep.status==='소진'||keep.status==='잔량부족')keep.status='재고있음';
+  // ② 생두 노트는 하나만
+  const bn=db.bean_notes;
+  if(bn&&typeof bn==='object'){
+    if(!bn[KEEP]){const o=GONE.find(g=>bn[g]);if(o)bn[KEEP]=bn[o];}
+    GONE.forEach(g=>{delete bn[g];});
+  }
+  // ③ 모든 참조: bean_id → KEEP, 옛 이름(카구모 AA 2026) → 새 이름
+  const walk=o=>{
+    if(!o||typeof o!=='object')return;
+    Object.keys(o).forEach(k=>{
+      const v=o[k];
+      if(k==='bean_id'&&GONE.includes(v))o[k]=KEEP;
+      else if(typeof v==='string'){if(v===OLDNAME)o[k]=NAME;}
+      else walk(v);
+    });
+  };
+  walk(db.roasts);walk(db.roast_plans);walk(db.dailycups);walk(db.easycups);walk(db.cuppings);walk(db.brewlogs);walk(db.cupping_plans);walk(db.roasted_beans);
+  try{const s=localStorage.getItem('easyCuppingLog');if(s&&s.includes(OLDNAME))localStorage.setItem('easyCuppingLog',s.split('"'+OLDNAME+'"').join('"'+NAME+'"'));}catch(e){}
+  // ④ 지운 두 생두는 로컬에 사본을 남기고 목록에서 뺌
+  try{localStorage.setItem('fix20261130c_removed',JSON.stringify(gone));}catch(e){}
+  db.beans=db.beans.filter(b=>!GONE.includes(b.id));
+  ids.clear();ids.add(KEEP);
+  const after={beans:db.beans.length,roasts:(db.roasts||[]).length,kag_batches:kagCount(),kag_remaining_g:remain([keep]),kag_stock_initial:keep.stock_initial};
+  const info={before,after,remaining_same:Math.abs(before.kag_remaining_g-after.kag_remaining_g)<0.5,roasts_same:before.roasts===after.roasts&&before.kag_batches===after.kag_batches};
+  try{localStorage.setItem('fix20261130c_info',JSON.stringify(info));}catch(e){}
+  console.log('카구모 합치기',JSON.stringify(info));
+  db.migrations.push(MIGRATION_20261130C);
+  return true;
+}
+
 /* 앱 열 때(동기화 뒤) 한 번 실행 — 바뀐 게 있으면 한 번만 저장 */
 function runDataFixes(){
   let changed=false;
@@ -424,6 +484,7 @@ function runDataFixes(){
   try{changed=migrate20261112()||changed;}catch(e){console.warn('10푸어 이름 정리 실패',e);}
   try{changed=migrate20261130()||changed;}catch(e){console.warn('카구모 묶음·쉬운 커핑 이름 정리 실패',e);}
   try{changed=migrate20261130b()||changed;}catch(e){console.warn('별칭 3개 정리 실패',e);}
+  try{changed=migrate20261130c()||changed;}catch(e){console.warn('카구모 합치기 실패',e);}
   try{changed=backfillRoastTimes()||changed;}catch(e){console.warn('로스팅 계산값 채우기 실패',e);}
   try{changed=reapplyRoastLevels()||changed;}catch(e){console.warn('로스팅 단계 다시 지정 실패',e);}
   try{changed=fixStockStatus()||changed;}catch(e){console.warn('재고 상태 정리 실패',e);}

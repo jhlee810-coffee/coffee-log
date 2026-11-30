@@ -34,3 +34,10 @@
 - 새 파일: slim.js(얇게·되돌림·한글 인코딩), board.js(생두 보드), tools/dbread.js·slim_check.js. 바뀐 것: app.js(pushToSheets·syncFromSheets·importData), binbon_timer.html(별칭·id 선택), labels.js(라벨 4종), 이름 정리 여러 곳(위 문서 참고).
 - 맥미니 `~/bin/cl_backup.py` 패치(원본 `cl_backup.py.bak_20261130`): 한글 13비트도 풀어서 백업. 앱 배포 전에 먼저 적용·시험함.
 - 기록 개수 보존 확인: 되돌린 사본(`fatDB`)의 개수가 db 와 같을 때만 얇은 사본을 보냄(아니면 꽉 찬 사본).
+
+## 추가 (같은 날 3): 카구모 한 생두로 합침 · 구매차수 기능 제거
+- 시작 전 백업: `D:\coffee-log-backups\coffee_db_full_20261130_173125.json` / `coffee_sheets_raw_20261130_173125.json`.
+- `datafix.js migrate20261130c`(fix-20261130c, 폰에서 한 번만): 카구모 세 개 → `mv1wir3tnhd`(구매량 합 6,000g, 구매일 2026-10-09, 별칭 케냐-카구모-W, 메모는 3차 것으로 채움). 로스팅·계획·노트·커피 한 잔·쉬운 커핑 원본 이름·모든 `bean_id` 참조 정리, 노트 하나만, 나머지 두 생두 삭제(사본은 localStorage). 전후 비교는 `fix20261130c_info`.
+- 시험 결과(실제 데이터 사본, 저장 없음): 생두 44→42, 로스팅 183→183, 카구모 배치 22→22, 남은 양 3,460g→3,460g, 옛 id·옛 이름 참조 0.
+- 구매차수 표시 제거: alias.js `beanLot` 삭제(`beanAliasFull` = `beanAlias`), 생두 보드의 "구매차수 목록" → "구매 정보 한 줄", 타이머·라벨·목록의 `2차` 같은 꼬리 없어짐.
+- 새 기본: 같은 생두를 다시 사면 구매량에 더하기(beans.js `addBeanPurchase`, paste.js `pstMode`). tools/mig_check.js 추가.

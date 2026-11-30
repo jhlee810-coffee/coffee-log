@@ -135,7 +135,7 @@ function pstParseBlock(lines,defKind){
     price:pstPrice(f.price),qty:pstQty(f.qty),cup_notes:pstList(f.cup_notes),memo:f.memo||'',
     roastery:f.roastery||'',roast_date:date('roast_date'),level:f.level||'',
   };
-  return {kind,f:v,ignored,parseWarns,dup:'skip'};
+  return {kind,f:v,ignored,parseWarns,dup:'auto'};
 }
 function pstParse(text,defKind){return pstSplitBlocks(text).map(b=>pstParseBlock(b,defKind)).filter(Boolean);}
 
@@ -173,6 +173,12 @@ function pstBuild(it){
 
 /* ── 같은 이름 확인 ── */
 function pstNorm(s){return String(s||'').toLowerCase().replace(/[\s\[\]().,·_\-#\/]/g,'');}
+/* 같은 생두 중복 처리 방식: 'auto' 면 이름이 (공백·기호 빼고) 똑같은 생두는 구매량에 더하기, 비슷하기만 하면 건너뛰기 (2026-11-30) */
+function pstMode(it){
+  if(it.dup!=='auto')return it.dup;
+  const x=it.kind==='green'?pstDup(it):null;
+  return x&&pstNorm(x.name)===pstNorm(it.f.name)?'merge':'skip';
+}
 function pstDup(it){
   const q=pstNorm(it.f.name);if(!q)return null;
   const list=it.kind==='green'?(db.beans||[]):rbList();
@@ -256,7 +262,7 @@ function pstCard(it,i){
 function pstDupHtml(it,i){
   const x=pstDup(it);if(!x)return '';
   return `<div class="ps-dup">⚠ 이미 있어요 — <b>${pstEsc(x.name)}</b><div class="ps-ign">${pstEsc(pstDupInfo(it,x))}</div>
-    <div class="ps-seg"><button class="${it.dup==='add'?'on':''}" onclick="pstDupSet(${i},'add')">새로 추가</button><button class="${it.dup!=='add'?'on':''}" onclick="pstDupSet(${i},'skip')">건너뛰기</button></div></div>`;
+    <div class="ps-seg">${it.kind==='green'?`<button class="${pstMode(it)==='merge'?'on':''}" onclick="pstDupSet(${i},'merge')">구매량에 더하기</button>`:''}<button class="${pstMode(it)==='add'?'on':''}" onclick="pstDupSet(${i},'add')">새로 추가</button><button class="${pstMode(it)==='skip'?'on':''}" onclick="pstDupSet(${i},'skip')">건너뛰기</button></div></div>`;
 }
 function pstWarnHtml(it){
   const f=it.f,w=[],e=[];
@@ -279,10 +285,10 @@ function pstSumHtml(it){
   return '<b>저장될 값</b> · '+pstEsc(parts.filter(Boolean).join(' · ')||'—')+(r.memo?`<br>메모 → ${pstEsc(r.memo)}`:'');
 }
 function pstFooter(){
-  const ok=_pst.items.filter(it=>it.f.name.trim()&&(!pstDup(it)||it.dup==='add')).length;
+  const ok=_pst.items.filter(it=>it.f.name.trim()&&(!pstDup(it)||pstMode(it)==='add'||pstMode(it)==='merge')).length;
   const go=document.getElementById('pstGo');
   if(go){go.textContent=ok?`등록 (${ok})`:'등록할 항목 없음';go.disabled=!ok;}
-  _pst.items.forEach((it,i)=>{const c=document.getElementById('pstC'+i);if(c)c.classList.toggle('skip',!!pstDup(it)&&it.dup!=='add');});
+  _pst.items.forEach((it,i)=>{const c=document.getElementById('pstC'+i);if(c)c.classList.toggle('skip',!!pstDup(it)&&pstMode(it)==='skip');});
 }
 function pstRefresh(i){
   const it=_pst.items[i];if(!it)return;
@@ -298,7 +304,7 @@ function pstSet(i,k,v){
   it.f[k]=k==='qty'?v.replace(/[^0-9]/g,''):v;
   pstRefresh(i);
 }
-function pstKind(i,k){const it=_pst.items[i];if(!it||it.kind===k)return;it.kind=k;it.dup='skip';pstRender();}
+function pstKind(i,k){const it=_pst.items[i];if(!it||it.kind===k)return;it.kind=k;it.dup='auto';pstRender();}
 function pstDupSet(i,v){const it=_pst.items[i];if(!it)return;it.dup=v;const d=document.getElementById('pstD'+i);if(d)d.innerHTML=pstDupHtml(it,i);pstFooter();}
 function pstRemove(i){_pst.items.splice(i,1);if(!_pst.items.length){_pst.step='in';}pstRender();}
 
@@ -307,8 +313,10 @@ function pstRegister(){
   const added=[];let skipped=0;
   const gb=[],rb=[];
   _pst.items.forEach(it=>{
-    if(!it.f.name.trim()||(pstDup(it)&&it.dup!=='add')){skipped++;return;}
+    const dupx=pstDup(it);
+    if(!it.f.name.trim()||(dupx&&pstMode(it)==='skip')){skipped++;return;}
     const rec=pstBuild(it);
+    if(dupx&&it.kind==='green'&&pstMode(it)==='merge'&&typeof addBeanPurchase==='function'){addBeanPurchase(dupx,rec);added.push({kind:it.kind,name:rec.name+' (기존 생두 구매량에 더함)'});return;}
     (it.kind==='green'?gb:rb).push(rec);
     added.push({kind:it.kind,name:rec.name});
   });

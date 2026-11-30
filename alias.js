@@ -117,7 +117,7 @@ function alProcCode(x){
 }
 function alIsSample(x){
   const g=parseFloat(x.stock_initial);
-  return /샘플/.test(x.name||'')||x.status==='샘플'||/샘플/.test(x.lot_label||'')||(g>0&&g<=150);
+  return /샘플/.test(x.name||'')||x.status==='샘플'||(g>0&&g<=150);
 }
 /* 이름 → {origin(짧게), core, grade} */
 function alParse(x,isRb){
@@ -170,7 +170,7 @@ function alAutoMap(list,isRb){
 let _alCache=null;
 function alSig(){
   if(typeof db==='undefined'||!db)return '';
-  const f=x=>[x.id,x.name,x.alias||'',x.origin||'',x.process||'',x.decaf?1:0,x.status||'',x.stock_initial||'',x.lot_label||'',x.roastery||''].join('~');
+  const f=x=>[x.id,x.name,x.alias||'',x.origin||'',x.process||'',x.decaf?1:0,x.status||'',x.stock_initial||'',x.roastery||''].join('~');
   return (db.beans||[]).map(f).join('|')+'##'+(db.roasted_beans||[]).map(f).join('|');
 }
 function alMaps(){
@@ -183,12 +183,7 @@ function beanAlias(b){   // 생두 별칭 (내가 고친 게 있으면 그대로
   const s=String(b.alias||'').trim();if(s)return s;
   return alMaps().b[b.id]||alBuild(alParse(b,false),alProcCode(b),alIsSample(b),false);
 }
-function beanLot(b){   // 같은 생두를 여러 번 샀을 때의 차수 ("3차"), 아니면 ''
-  if(!b||!b.lot_label||typeof db==='undefined')return '';
-  const g=b.group_name;if(!g)return '';
-  return (db.beans||[]).filter(x=>x.group_name===g).length>1?String(b.lot_label):'';
-}
-function beanAliasFull(b){const a=beanAlias(b),l=beanLot(b);return l?a+' '+l:a;}   // "케냐-카구모-W 3차"
+function beanAliasFull(b){return beanAlias(b);}   // 구매차수(1차·2차)는 2026-11-30에 없앰 — 같은 생두는 하나로 합침
 function rbAlias(b){
   if(!b)return '';
   const s=String(b.alias||'').trim();if(s)return s;

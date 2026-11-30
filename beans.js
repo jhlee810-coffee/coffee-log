@@ -535,10 +535,38 @@ function saveBean(){
     // 이름을 바꾸면 이 생두로 연결된 로스팅 기록의 이름도 같이
     db.roasts.forEach(r=>{if(r.bean_id===id||(!r.bean_id&&r.bean_name===oldName)){r.bean_id=id;r.bean_name=name;}});
   }}
-  else{if(!data.alias)delete data.alias;db.beans.push(data);}
+  else{
+    const ex=beanSameName(name);
+    if(ex&&confirm(`'${beanAliasFull(ex)}'(${ex.name})은(는) 이미 있는 생두예요.
+
+새로 등록하지 말고 기존 생두의 구매량에 ${parseFloat(data.stock_initial)||0}g을 더할까요?
+(합계 ${(parseFloat(ex.stock_initial)||0)+(parseFloat(data.stock_initial)||0)}g)
+
+[확인] 더하기 (권장)   [취소] 그래도 새 생두로 등록`)){
+      addBeanPurchase(ex,data);saveDB();closeMo('moBeanForm');renderBeans();return;
+    }
+    if(!data.alias)delete data.alias;db.beans.push(data);
+  }
   saveDB();closeMo('moBeanForm');renderBeans();
 }
 
+/* ── 같은 생두를 다시 샀을 때 (2026-11-30): 새 생두로 등록하지 않고 기존 생두의 구매량에 더하는 게 기본 ──
+   구매량 합, 구매일은 가장 이른 날, 결제 금액이 양쪽 다 있으면 합해서 만원/kg 다시 계산, 소진·잔량부족이었으면 재고있음으로 */
+function beanSameName(name,exceptId){
+  const nk=t=>String(t||'').toLowerCase().replace(/[\s\[\]().,·_\-#]/g,'');
+  const k=nk(name);
+  return k?(db.beans||[]).find(b=>b.id!==exceptId&&nk(b.name)===k):null;
+}
+function addBeanPurchase(ex,add){
+  const n=v=>parseFloat(v)||0;
+  const g=n(ex.stock_initial)+n(add.stock_initial);
+  if(g>0)ex.stock_initial=String(g);
+  const ds=[ex.stock_date,add.stock_date].filter(Boolean).sort();if(ds.length)ex.stock_date=ds[0];
+  if(n(ex.pay_amount)>0&&n(add.pay_amount)>0){const p=n(ex.pay_amount)+n(add.pay_amount);ex.pay_amount=String(Math.round(p));if(g>0)ex.price=String(+(p/10000/(g/1000)).toFixed(2));}
+  if(ex.status==='소진'||ex.status==='잔량부족'||ex.status==='재고량미입력')ex.status='재고있음';
+  delete ex.soldout_skip_used;
+  return ex;
+}
 function deleteBean(id){
   if(!confirm('삭제하시겠습니까?'))return;
   db.beans=db.beans.filter(b=>b.id!==id);
