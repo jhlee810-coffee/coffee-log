@@ -393,6 +393,21 @@ function migrate20261130(){
   return true;
 }
 
+/* ── 2026-11-30 한 번만 (b): 별칭 세 개를 사용자 추천대로 고침 — 직접 고친 별칭으로 저장(이미 별칭이 있으면 건드리지 않음) ──
+   애플 시나몬 샘플 · 핑크버본 샘플(같은 농장 샘플이 둘이라 특징을 이름에) · 파나마 엘 부로(가공을 몰라서 가공 코드 없이) */
+const MIGRATION_20261130B='fix-20261130b';
+function migrate20261130b(){
+  if(!db||!Array.isArray(db.beans))return false;
+  db.migrations=db.migrations||[];
+  if(db.migrations.includes(MIGRATION_20261130B))return false;
+  const set=(list,id,alias)=>{const b=(list||[]).find(x=>x.id===id);if(b&&!String(b.alias||'').trim())b.alias=alias;};
+  set(db.beans,'mx055sxyczo','콜롬-애플시나몬-A-샘플');
+  set(db.beans,'mx054awbdnk','콜롬-핑크버본-H-샘플');
+  set(db.roasted_beans,'rb_mwbejxo7zx5','파나마-엘부로');
+  db.migrations.push(MIGRATION_20261130B);
+  return true;
+}
+
 /* 앱 열 때(동기화 뒤) 한 번 실행 — 바뀐 게 있으면 한 번만 저장 */
 function runDataFixes(){
   let changed=false;
@@ -408,6 +423,7 @@ function runDataFixes(){
   try{changed=migrate20261110b()||changed;}catch(e){console.warn('합타무 이름 정리 실패',e);}
   try{changed=migrate20261112()||changed;}catch(e){console.warn('10푸어 이름 정리 실패',e);}
   try{changed=migrate20261130()||changed;}catch(e){console.warn('카구모 묶음·쉬운 커핑 이름 정리 실패',e);}
+  try{changed=migrate20261130b()||changed;}catch(e){console.warn('별칭 3개 정리 실패',e);}
   try{changed=backfillRoastTimes()||changed;}catch(e){console.warn('로스팅 계산값 채우기 실패',e);}
   try{changed=reapplyRoastLevels()||changed;}catch(e){console.warn('로스팅 단계 다시 지정 실패',e);}
   try{changed=fixStockStatus()||changed;}catch(e){console.warn('재고 상태 정리 실패',e);}
