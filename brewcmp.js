@@ -64,6 +64,7 @@ function bcSync(){
 }
 function bcTouch(i){if(i>0)_bc.cups[i].touched=true;}
 function bcCopyPrev(i){const c=_bc.cups[i];c.touched=false;bcSync();bcRerender();}
+function bcOn(i){const c=_bc.cups[i];return (c&&c.date)||_bc.date||today();}   // 이 잔을 내린 날 (일째 표시용)
 function bcAge(i){
   const c=_bc.cups[i];if(!c||!c.sel||!c.sel.roast_date)return null;
   const on=c.date||_bc.date;
@@ -181,13 +182,13 @@ function bcCupHtml(i){
     window._bcQuick=typeof dcRecommend==='function'?dcRecommend():[];
     quick=window._bcQuick.length?`<div class="dc-qtitle">⭐ 추천 원두 <span>오늘의 한 잔과 같은 순서</span></div><div class="dc-qbatches q8">`+window._bcQuick.map((x,k)=>{
       const sn=x.snap,bn=sn.bean_id?(db.beans||[]).find(b=>b.id===sn.bean_id):null;
-      const nm=sn.rb_id?sn.bean:(typeof dashFullName==='function'?dashFullName(sn.bean,bn):dcShort(sn.bean));
+      const nm=dcAlias(sn);
       const on=s&&dcBatchKey(s)===dcBatchKey(sn),stl=x.fz?'🧊 냉동':(x.st.short||x.st.l);
       const lh=sn.roast_id?dcLossHtml(dcLossOfSnap(sn)):'';
-      return `<button class="dc-qbatch${on?' on':''}${x.fz?' frz':''}" onclick="bcQuick(0,${k})"><b class="dc-qname">${ecEsc(nm)}</b><span>${ecEsc([dcMD(sn.roast_date),dcProfile(sn)].filter(Boolean).join(' · '))}</span>${lh?`<span class="dc-q-loss">${lh}</span>`:''}<i class="dc-q-ev">${ecEsc(stl)}</i></button>`;
+      return `<button class="dc-qbatch${on?' on':''}${x.fz?' frz':''}" onclick="bcQuick(0,${k})"><b class="dc-qname">${ecEsc(nm)}</b><span>${ecEsc(sn.rb_id?dcMD(sn.roast_date):dcBatchSuffix(sn))}</span>${lh?`<span class="dc-q-loss">${lh}</span>`:''}<i class="dc-q-ev">${x.fz?'🧊 ':'오늘 '}${x.age}일째 · ${ecEsc(stl)}</i></button>`;
     }).join('')+`</div>`:'';
   }
-  const selBox=s?`<div class="dc-sel"><div class="dc-sel-name">${ecEsc(s.bean)}</div><div class="dc-sel-meta">${dcSelMetaHtml(s)}</div><div class="dc-sel-deg" id="bcDeg${i}">${dcDegHtml(s,bcAge(i))}</div></div>`:'';
+  const selBox=s?`<div class="dc-sel"><div class="dc-sel-name">${ecEsc(dcAlias(s))}</div><div class="dc-sel-meta">${dcSelMetaHtml(s)}</div><div class="dc-sel-deg" id="bcDeg${i}">${dcDegHtml(s,bcAge(i),bcOn(i))}</div></div>`:'';
   const follow=i===0?'':!c.touched
     ?`<span class="bc-follow">앞 잔과 같게 시작 · 바뀐 것만 고치세요</span>`
     :`<button class="bc-copy" onclick="bcCopyPrev(${i})">↺ 앞 잔과 같게</button>`;
@@ -230,7 +231,7 @@ function bcSoft(){
   _bc.cups.forEach((c,j)=>{
     const sm=document.getElementById('bcSum'+j);if(sm)sm.innerHTML=bcBrewSum(c.brew);
     ['coffee_g','water_g'].forEach(k=>{const el=document.getElementById(`bcIn_${j}_${k}`);if(el&&document.activeElement!==el)el.value=c.brew[k]||'';});
-    const dg=document.getElementById('bcDeg'+j);if(dg&&c.sel)dg.innerHTML=dcDegHtml(c.sel,bcAge(j));
+    const dg=document.getElementById('bcDeg'+j);if(dg&&c.sel)dg.innerHTML=dcDegHtml(c.sel,bcAge(j),bcOn(j));
   });
   const ch=document.getElementById('bcChanged');if(ch)ch.innerHTML=bcChangedHtml();
   const tg=document.getElementById('bcTags');if(tg)tg.innerHTML=bcTagsHtml();
@@ -247,8 +248,8 @@ function bcVal(item,rec,id){
     case '레시피':return b.recipe||'-';
     case '드리퍼':return b.dripper||'-';
     case '필터':return b.filter||'-';
-    case '원두 배치':return [ecMD(s.roast_date),dcProfile(s)].filter(Boolean).join(' ')||s.bean||'-';
-    case '디게싱 일수':return s.degas_days!=null&&s.degas_days!==''?s.degas_days+'일':'-';
+    case '원두 배치':return dcBatchSuffix(s)||s.bean||'-';
+    case '디게싱 일수':return s.degas_days!=null&&s.degas_days!==''?s.degas_days+'일째에 마심':'-';
   }
   return '';
 }
@@ -256,7 +257,7 @@ function bcIdsOf(rec){return BC_IDS.slice(0,rec.n||(rec.C?3:2));}
 function bcDiffs(rec){   // 바꾼 것마다 잔별 값: [{item, text:'A ZP6 / B C40'}]
   const ids=bcIdsOf(rec),beanDiff=new Set(ids.map(id=>(rec[id]||{}).bean)).size>1;
   return (rec.changed||[]).filter(k=>k!=='기타').map(k=>({item:k,text:ids.map(id=>{
-    const v=bcVal(k,rec,id);return id+' '+(k==='원두 배치'&&beanDiff?ecShort((rec[id]||{}).bean)+' ':'')+v;}).join(' / ')}));
+    const v=bcVal(k,rec,id);return id+' '+(k==='원두 배치'&&beanDiff?ecAl(rec[id]||{})+' ':'')+v;}).join(' / ')}));
 }
 function bcPseudo(){const r={n:_bc.n,brews:{}};_bc.cups.forEach((c,i)=>{r[c.id]={...(c.sel||{}),degas_days:bcAge(i)};r.brews[c.id]=c.brew;});return r;}
 function bcTag(id){   // 잔 이름 옆에 붙일 "무엇이 다른 잔인지" (예: ZP6 5.5)
@@ -346,7 +347,7 @@ function bcFormHtml(){
 
 /* ── 저장 ── */
 function bcSummary(rec){
-  const ids=bcIdsOf(rec),beans=[...new Set(ids.map(id=>ecShort((rec[id]||{}).bean)))];
+  const ids=bcIdsOf(rec),beans=[...new Set(ids.map(id=>ecAl(rec[id]||{})))];
   const ch=(rec.changed||[]).join('·')||'없음',df=bcDiffs(rec).map(d=>d.item+' '+d.text);
   const pk=w=>BC_QS.filter(q=>rec.picks&&rec.picks[w]&&rec.picks[w][q.key]).map(q=>q.label+' '+ecPickWord(rec.picks[w][q.key])).join(' / ');
   const warm=pk('warm'),cool=pk('cool'),f=rec.picks.final;
@@ -401,7 +402,7 @@ function bcDoneHtml(){
   const f=rec.picks.final;
   return `<div class="sh"><div class="stl">저장 완료</div></div>
   <div class="ec-card"><div class="ec-done-big">${f==='same'?'비슷함':'최종 선택: '+f+' 잔'}</div>
-    <div class="ec-sum">${ecEsc(rec.summary)}</div></div>
+    <div class="ec-sum">${ecEsc(bcSummary(rec))}</div></div>
   <div class="ec-pick-row two" style="margin-top:10px"><button class="ec-pick" onclick="ecChoose()">새 비교 시작</button><button class="ec-pick" onclick="ecGo('list')">기록 보기</button></div>`;
 }
 
@@ -410,7 +411,7 @@ function bcRowHtml(r){
   const ids=bcIdsOf(r),df=bcDiffs(r);
   const pk=w=>BC_QS.filter(q=>r.picks&&r.picks[w]&&r.picks[w][q.key]).map(q=>`${q.label} <b>${ecEsc(ecPickWord(r.picks[w][q.key]))}</b>`).join(' · ');
   const f=r.picks.final,warm=pk('warm'),cool=pk('cool');
-  const beans=[...new Set(ids.map(id=>ecShort((r[id]||{}).bean)))].join(' / ');
+  const beans=[...new Set(ids.map(id=>ecAl(r[id]||{})))].join(' / ');
   const ex=[];
   const per=(o,lab)=>{const t=ids.filter(id=>o&&o[id]&&o[id].length).map(id=>id+' '+(Array.isArray(o[id])?o[id].join('·'):o[id])).join(' / ');if(t)ex.push(lab+' '+t);};
   per(r.drain,'물빠짐');per(r.flaws,'문제');per(r.cup_memo,'메모');
@@ -421,7 +422,7 @@ function bcRowHtml(r){
     <div class="bc-rfinal">최종 <b>${f==='same'?'비슷함':ecEsc(f)}</b></div>
     ${r.memo?`<div class="ec-row-memo">“${ecEsc(r.memo)}”</div>`:''}
     ${ex.length?`<div class="ec-row-meta">${ecEsc(ex.join(' · '))}</div>`:''}
-    <div class="ec-row-meta">디개싱 ${ids.map(id=>id+' '+((r[id]||{}).degas_days??'-')+'일').join(' · ')}</div>
+    <div class="ec-row-meta">${ids.map(id=>id+' '+((r[id]||{}).degas_days??'-')+'일째에 마심').join(' · ')}</div>
     <div class="ec-row-btns"><button class="btn2" onclick="ecEdit('${r.id}')">수정</button><button class="btnd" onclick="ecDelete('${r.id}')">삭제</button></div></div>`;
 }
 

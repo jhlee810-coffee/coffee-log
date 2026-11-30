@@ -353,6 +353,46 @@ function migrate20261112(){
   return true;
 }
 
+/* ── 2026-11-30 한 번만: ① 카구모 세 개를 한 묶음(1·2·3차)으로 ② 쉬운 커핑 기록의 원두 이름을 연결된 로스팅의 생두 이름으로 맞춤 ──
+   ① 5(카구모 AA 2026, 소진)=1차 · mv1wir3tnhd(10월 구매)=2차 · mwiofn6rmsy(11월 구매)=3차. 모두 group_name '케냐 카구모 AA' + 별칭 케냐-카구모-W
+   ② 쉬운 커핑 A·B(·C) 칸의 bean 이 roast_id 로 연결된 로스팅의 생두 이름과 다르면 고침(예: 합티무 → 합타무). 폰 원본(localStorage easyCuppingLog)과 동기화 사본(db.easycups) 둘 다.
+      고친 기록 수는 localStorage 'fix20261130_info' 와 console 에 남김 */
+const MIGRATION_20261130='fix-20261130';
+function migrate20261130(){
+  if(!db||!Array.isArray(db.beans))return false;
+  db.migrations=db.migrations||[];
+  if(db.migrations.includes(MIGRATION_20261130))return false;
+  [['5','1차'],['mv1wir3tnhd','2차'],['mwiofn6rmsy','3차']].forEach(([id,lot])=>{
+    const b=db.beans.find(x=>x.id===id);if(b){b.group_name='케냐 카구모 AA';b.lot_label=lot;b.alias='케냐-카구모-W';}
+  });
+  const nameOf=r=>{const b=beanOfRoast(r);return b?b.name:(r.bean_name||'');};
+  let recs=0,sides=0;
+  const fixList=list=>{
+    if(!Array.isArray(list))return;
+    list.forEach(e=>{
+      let hit=false;
+      ['A','B','C'].forEach(k=>{
+        const s=e&&e[k];if(!s||typeof s!=='object')return;
+        let want=null;
+        if(s.roast_id){const r=(db.roasts||[]).find(x=>x.id===s.roast_id);if(r)want=nameOf(r);}
+        else if(typeof s.bean==='string'&&s.bean.includes('합티무'))want=s.bean.split('합티무').join('합타무');
+        if(want&&s.bean!==want){s.bean=want;sides++;hit=true;}
+      });
+      if(hit)recs++;
+    });
+  };
+  // 폰 원본이 있으면 그걸 기준으로 세고, 사본(db.easycups)도 같이 고침
+  let ls=null;try{ls=JSON.parse(localStorage.getItem('easyCuppingLog')||'null');}catch(e){}
+  fixList(db.easycups);
+  const dbRecs=recs,dbSides=sides;
+  if(Array.isArray(ls)&&ls.length){recs=0;sides=0;fixList(ls);try{localStorage.setItem('easyCuppingLog',JSON.stringify(ls));}catch(e){}}
+  const info={easycup_records:recs||dbRecs,sides:sides||dbSides};
+  try{localStorage.setItem('fix20261130_info',JSON.stringify(info));}catch(e){}
+  console.log('2026-11-30 이름 정리: 쉬운 커핑 '+info.easycup_records+'건('+info.sides+'칸) 고침');
+  db.migrations.push(MIGRATION_20261130);
+  return true;
+}
+
 /* 앱 열 때(동기화 뒤) 한 번 실행 — 바뀐 게 있으면 한 번만 저장 */
 function runDataFixes(){
   let changed=false;
@@ -367,6 +407,7 @@ function runDataFixes(){
   try{changed=migrate20261110()||changed;}catch(e){console.warn('원두 6개 등록 실패',e);}
   try{changed=migrate20261110b()||changed;}catch(e){console.warn('합타무 이름 정리 실패',e);}
   try{changed=migrate20261112()||changed;}catch(e){console.warn('10푸어 이름 정리 실패',e);}
+  try{changed=migrate20261130()||changed;}catch(e){console.warn('카구모 묶음·쉬운 커핑 이름 정리 실패',e);}
   try{changed=backfillRoastTimes()||changed;}catch(e){console.warn('로스팅 계산값 채우기 실패',e);}
   try{changed=reapplyRoastLevels()||changed;}catch(e){console.warn('로스팅 단계 다시 지정 실패',e);}
   try{changed=fixStockStatus()||changed;}catch(e){console.warn('재고 상태 정리 실패',e);}

@@ -50,6 +50,7 @@ function beanCard(b){
   const sc=b.score_momos||b.score_wonderroom||'';
   return`<div class="bcard${isDimmed?' sogin':''}" style="border-top-color:${bc}" onclick="showBeanDetail('${b.id}')">
     <div class="bog" style="color:${bc}">${b.origin||'—'}</div>
+    <div class="bal">${beanAliasFull(b)}</div>
     <div class="bnm">${b.name}</div>
     <div class="bsub">${[b.variety,b.process].filter(Boolean).join(' · ')||'&nbsp;'}</div>
     ${b.cup_notes?`<div class="bnote">${b.cup_notes}</div>`:''}
@@ -77,9 +78,10 @@ function showBeanDetail(id){
   const b=db.beans.find(x=>x.id===id);if(!b)return;
   const rc=db.roasts.filter(r=>roastOfBean(r,b)).length;
   const bl=db.brewlogs.filter(r=>r.bean_name===b.name).length;
-  document.getElementById('bdName').textContent=b.name;
+  document.getElementById('bdName').textContent=beanAliasFull(b)+' · '+b.name;
   document.getElementById('bdContent').innerHTML=`
     <div class="ds"><div class="dstitle">기본 정보</div>
+      ${dr('별칭',beanAliasFull(b)+(b.alias?'':' <small style="color:var(--muted)">(자동)</small>'))}
       ${dr('원산지',b.origin)}${dr('지역/농장',b.region)}${dr('품종',b.variety)}
       ${dr('가공방식',b.process)}${dr('고도',b.altitude?(b.altitude+'m'):'')}
       ${dr('구매처',b.shop)}${dr('가격',b.price?(b.price+'만원/kg'):'')}
@@ -87,6 +89,8 @@ function showBeanDetail(id){
     </div>
     ${(b.score_momos||b.score_wonderroom)?`<div class="ds"><div class="dstitle">스코어</div>${dr('모모스',b.score_momos)}${dr('원더룸',b.score_wonderroom)}</div>`:''}
     ${b.cup_notes?`<div class="ds"><div class="dstitle">컵노트</div><div style="font-family:'Playfair Display',serif;font-size:13px;color:var(--muted2);line-height:1.7;font-style:italic">${b.cup_notes}</div></div>`:''}
+    ${(()=>{const rs=db.roasts.filter(r=>roastOfBean(r,b)).sort((x,y)=>(y.date||'').localeCompare(x.date||'')||(+y.batch_no||0)-(+x.batch_no||0));
+      return rs.length?`<div class="ds"><div class="dstitle">로스팅한 배치 ${rs.length}</div>${rs.map(r=>`<div class="bd-batch"><div>${batchLabelHtml(r)} ${ageHtml(r)}</div><div class="bd-desc">${roastDescHtml(r,false)}${r.mode?' · 모드 '+r.mode:''}</div></div>`).join('')}</div>`:'';})()}
     <div class="ds"><div class="dstitle">기록</div>${dr('로스팅',rc+'회')}${dr('브루잉',bl+'회')}${dr('커핑',getCuppingsForBean(b.name).length+'회')}</div>
     ${(()=>{const cs=getCuppingsForBean(b.name);return cs.length?`<div class="ds"><div class="dstitle">커핑 히스토리</div>${cuppingMiniHtml(cs,b.name)}</div>`:''})()}
     <div style="display:flex;gap:8px;margin-top:4px">
@@ -428,7 +432,7 @@ function openBeanForm(id){
   document.getElementById('bfTitle').textContent=id?'생두 수정':'생두 추가';
   document.getElementById('bfId').value=id||'';
   const b=(id?db.beans.find(x=>x.id===id):null)||{};
-  ['f_bn','f_br','f_bv','f_bpr','f_bst','f_bnt','f_bsm','f_bsw','f_bdate'].forEach(i=>{
+  ['f_bn','f_bal','f_br','f_bv','f_bpr','f_bst','f_bnt','f_bsm','f_bsw','f_bdate'].forEach(i=>{
     const el=document.getElementById(i);if(el)el.value='';
   });
   // 상태 선택지 초기화 (샘플은 더 이상 구매 안 해서 목록에서 뺌 — 기존 샘플 생두를 열 때만 임시로 추가됨)
@@ -460,6 +464,8 @@ function openBeanForm(id){
   document.getElementById('f_bde').value=String(b.density!=null&&b.density!==''?Math.round(+b.density):BEAN_DENSITY_DEFAULT);
   if(id&&b.id){
     document.getElementById('f_bn').value=b.name||'';
+    document.getElementById('f_bal').value=b.alias||'';
+    document.getElementById('f_bal').placeholder=(alMaps().b[b.id]||'')+'  (비우면 자동)';
     document.getElementById('f_br').value=b.region||'';
     document.getElementById('f_bv').value=b.variety||'';
     document.getElementById('f_bpr').value=b.price||'';
@@ -494,6 +500,7 @@ function saveBean(){
   const data={
     id:id||genId(),
     name,
+    alias:document.getElementById('f_bal').value.trim(),
     origin:pickVal('f_bo'),
     region:document.getElementById('f_br').value.trim(),
     variety:document.getElementById('f_bv').value.trim(),
@@ -523,11 +530,11 @@ function saveBean(){
   };
   // 폼에 없는 필드(cup_notes_source, soldout_skip_used, group_name, lot_label 등)는 보존
   if(id){const i=db.beans.findIndex(b=>b.id===id);if(i>=0){
-    const oldName=db.beans[i].name;db.beans[i]={...db.beans[i],...data};
+    const oldName=db.beans[i].name;db.beans[i]={...db.beans[i],...data};if(!db.beans[i].alias)delete db.beans[i].alias;   // 비우면 자동 별칭 (저장 안 함)
     // 이름을 바꾸면 이 생두로 연결된 로스팅 기록의 이름도 같이
     db.roasts.forEach(r=>{if(r.bean_id===id||(!r.bean_id&&r.bean_name===oldName)){r.bean_id=id;r.bean_name=name;}});
   }}
-  else db.beans.push(data);
+  else{if(!data.alias)delete data.alias;db.beans.push(data);}
   saveDB();closeMo('moBeanForm');renderBeans();
 }
 

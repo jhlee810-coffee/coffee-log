@@ -6,13 +6,12 @@ let rSortDir='desc'; // desc=최신순, asc=번호순(오래된것부터)
 /* ✏️ 로스팅 단계 기준 (DTR %, min 이상 ~ 다음 min 미만). 4% 미만은 비워 둠.
    여기를 바꾸면 앱을 열 때 DTR이 있는 기존 기록도 새 기준으로 다시 붙음 (datafix.js reapplyRoastLevels)
    color: 앱 안 배지·글자 색 (빈본 타이머 화면 색은 따로) */
-const ROAST_LEVELS=[   // 2026-11-08: 4~10 울트라라이트 / 11~13 라이트 / 14~16 라이트-미디엄 / 17~20 미디엄 / 21~25 미디엄-다크 / 26~ 다크
-  {min:4,  label:'울트라 라이트', color:'#c9e7a0'},  // 연두빛 — 생두 색이 남아 있는 아주 밝은 단계
-  {min:11, label:'라이트',        color:'#ffd966'},  // 밝은 노랑
-  {min:14, label:'라이트-미디엄', color:'#ffb347'},  // 앰버
-  {min:17, label:'미디엄',        color:'#f5893a'},  // 주황
-  {min:21, label:'미디엄-다크',   color:'#e0663a'},  // 적갈
-  {min:26, label:'다크',          color:'#c8553f'},  // 짙은 적갈
+const ROAST_LEVELS=[   // 2026-11-30: 8 미만 아주 라이트 / 8~12 라이트 / 12~15 미디엄 / 15~19 미디엄 다크 / 19~ 다크 (min 이상 ~ 다음 min 미만)
+  {min:0,  label:'아주 라이트', color:'#c9e7a0'},  // 연두빛 — 생두 색이 남아 있는 아주 밝은 단계
+  {min:8,  label:'라이트',      color:'#ffd966'},  // 밝은 노랑
+  {min:12, label:'미디엄',      color:'#f5893a'},  // 주황
+  {min:15, label:'미디엄 다크', color:'#e0663a'},  // 적갈
+  {min:19, label:'다크',        color:'#c8553f'},  // 짙은 적갈
 ];
 function dtrToLevel(dtr){
   const d=parseFloat(dtr);
@@ -187,17 +186,17 @@ function renderRoasts(){
     const st=r.stock_state||'';
     return`<div class="rcard${st?' rcard-off':''}" onclick="openRoastDetail('${r.id}')" style="cursor:pointer;">
       <div class="rhead">
-        <span class="rserial">#${String(serial).padStart(2,'0')}</span>
         <div class="rdate">${r.date}</div>
         ${lvn?`<span class="rlv" style="color:${lc};border-color:${lc}66;background:${lc}1f">${lvn}</span>`:''}
         ${st?`<span class="rst-bdg">${roastStateLabel(st)}</span>`:''}
         <div style="margin-left:auto"><button class="btn2" onclick="event.stopPropagation();editRoast('${r.id}')">수정</button></div>
       </div>
-      <div class="rbean-name">${r.bean_name}</div>
+      <div class="rbean-name">${batchLabelHtml(r)}</div>
+      <div class="rbean-full">${r.bean_name}</div>
       ${r.frozen?`<div class="rb-frz">${frozenText(r)}</div>`:''}
       ${(()=>{const bl=batchLine(r);return bl?`<div class="rbatch-line">${bl}</div>`:'';})()}
       ${metaParts?`<div class="rbean-meta">${metaParts}</div>`:''}
-      ${statsLine?`<div class="rstats-line"><span class="${dtr?'rdtr-inline':''}">모드${r.mode||'?'}</span>${dtr?`<span class="rdtr-inline">DTR ${dtr}%</span>`:''}${loss?`<span class="rloss-inline">손실율 ${loss}%</span>`:''}${r.input_g?`<span>투입 ${r.input_g}g</span>`:''}</div>`:''}
+      ${statsLine?`<div class="rstats-line">${ageHtml(r)}<span>모드${r.mode||'?'}</span><span class="rdtr-inline">${roastDescHtml(r,false)}</span>${r.input_g?`<span>투입 ${r.input_g}g</span>`:''}</div>`:''}
       ${bean.cup_notes?`<div class="rcupnotes">${bean.cup_notes}</div>`:''}
       ${r.notes?`<div class="rmemo">${r.notes}</div>`:''}
       ${brewHTML}
@@ -256,7 +255,7 @@ function openRoastDetail(id){
       ${b.memo?`<div class="rd-brew-memo">"${b.memo}"</div>`:''}
     </div>`;
   }).join('');
-  document.getElementById('rdTitle').innerHTML=`<span style="font-size:12px;color:var(--muted);font-family:'DM Sans',sans-serif;font-weight:500;letter-spacing:.05em">#${String(serial).padStart(2,'0')} · ${r.date}</span><br>${r.bean_name}`;
+  document.getElementById('rdTitle').innerHTML=`<span style="font-size:12px;color:var(--muted);font-family:'DM Sans',sans-serif;font-weight:500;letter-spacing:.05em">${r.date}</span><br>${batchLabelHtml(r)}<div class="rbean-full">${r.bean_name}</div>`;
   document.getElementById('rdContent').innerHTML=`
     <div class="ds">
       <div class="dstitle">생두 정보</div>
@@ -271,9 +270,10 @@ function openRoastDetail(id){
     </div>`:''}
     <div class="ds">
       <div class="dstitle">로스팅 수치</div>
-      ${lvn?dr('레벨',`<span style="color:${lc};font-weight:700">${lvn}</span>`):''}
+      ${dr('경과',ageTxt(r))}
+      ${lvn?dr('배전 구간',`<span style="color:${lc};font-weight:700">${lvn}</span>`):''}
       ${dr('빈본 모드',r.mode?`모드${r.mode}`:'')}
-      ${dr('DTR',r.dtr_pct?r.dtr_pct+'%':'')}
+      ${dr('DTR',r.dtr_pct?r.dtr_pct+'%'+(roastDtrUncertain(r)?' <small class="dtr-unc">DTR 불확실</small>':''):'')}
       ${dr('손실율',r.loss_pct?r.loss_pct+'%'+(r.weight_unreliable?' <span style="color:var(--coral);font-size:12px">⚠ 정전기로 무게 부정확 가능</span>':''):'')}
       ${r.dtr_over_target?dr('자동배출 초과',`목표 ${r.dtr_over_target}% → 자동배출에 나옴`):''}
       ${dr('투입',r.input_g?r.input_g+'g':'')}

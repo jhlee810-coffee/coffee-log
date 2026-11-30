@@ -50,7 +50,8 @@ function dashCupLine(cs,who){
   const avg=(cs.reduce((a,c)=>a+(+c.stars||0),0)/cs.length).toFixed(1);
   const p=[`${who} ${cs.length}잔`];if(cs.length>1)p.push('평균 ★'+avg);
   p.push('최근 '+dashMD(r.date));
-  if(r.degas_days!=null)p.push(r.degas_days+'일차');
+  if(r.degas_days!=null)p.push(r.degas_days+'일째에 마심');
+  if(typeof cupEarly==='function'&&cupEarly(r))p.push('이른 시음');
   p.push('★'+(r.stars||0));
   if(r.sweet&&+r.sweet!==3)p.push('단맛'+r.sweet);
   if(r.acidity)p.push((typeof DC_ACID_SHORT!=='undefined'&&DC_ACID_SHORT[r.acidity])||r.acidity);
@@ -125,10 +126,8 @@ function renderDash(){
   // 🧊 = 내가 ★4 이상 줘서 소분 냉동하기 좋은 원두 (배지 앞 아이콘만)
   const advAll=typeof restAdvice==='function'?restAdvice(t):[];
   const frzMark=list=>list.some(a=>a.kind==='freeze')?'🧊 ':'';
-  const badgeHtml=(o,mark)=>o.fz?`<span class="dash-badge" style="color:#7fb8ff;border-color:#7fb8ff">🧊 냉동 · ${o.age}일차</span>`:`<span class="dash-badge" style="color:${o.st.c};border-color:${o.st.c}">${mark}${o.age}일차 · ${o.st.l}</span>`;
+  const badgeHtml=(o,mark)=>o.fz?`<span class="dash-badge" style="color:#7fb8ff;border-color:#7fb8ff">🧊 냉동 · ${o.age}일째</span>`:`<span class="dash-badge" style="color:${o.st.c};border-color:${o.st.c}">${mark}오늘 ${o.age}일째 · ${o.st.l}</span>`;
   const ownRoasts=order.map(o=>o.snap.roast_id?roasts.find(x=>x.id===o.snap.roast_id):null);
-  const nmKinds={};ownRoasts.forEach(r=>{if(!r)return;const n=dashFullName(r.bean_name,beanOfRoast(r));(nmKinds[n]=nmKinds[n]||new Set()).add(r.bean_name);});
-  const rowName=r=>{const bn=beanOfRoast(r),n=dashFullName(r.bean_name,bn);return nmKinds[n]&&nmKinds[n].size>1?dashFullName(r.bean_name,bn,true):n;};   // 줄인 이름이 서로 겹치면 더 긴 이름으로
   let rows=order.map((o,i)=>{
     const s=o.snap;
     if(s.rb_id){
@@ -136,23 +135,23 @@ function renderDash(){
       const cs=cups.filter(c=>c.bean_info&&c.bean_info.rb_id===b.id);
       const myAdv=advAll.filter(a=>a.rbid===b.id);
       return {score:o.score,html:`<div class="dash-bean" onclick="openDailyCupRb('${b.id}')">
-      <div class="dash-bean-top"><b>${dashEsc(b.name)}</b>${badgeHtml(o,frzMark(myAdv))}</div>
+      <div class="dash-bean-top"><b>${dashEsc(rbAlias(b)+(b.roast_date?' '+dashMD(b.roast_date):''))}</b>${badgeHtml(o,frzMark(myAdv))}</div>
       <div class="dash-bean-sub"><span class="rb-shop">${dashEsc(b.roastery||'구매')}</span> ${dashMD(b.roast_date)} 로스팅</div>${dashCupLine(cs,'이 원두')}</div>`};
     }
     const r=ownRoasts[i];if(!r)return null;
     const cs=cups.filter(c=>c.bean_info&&c.bean_info.roast_id===r.id);
     const myAdv=advAll.filter(a=>(a.ids||[]).includes(r.id));
-    const idTxt=[dashMD(r.date)+' 로스팅',s.mode?`모드 ${s.mode}`+(s.dtr?` · DTR ${Math.round(+s.dtr)}%`:''):''].filter(Boolean).map(dashEsc).join(' · ');
-    const lossH=dcLossHtml(dcLossOfRoast(r));
+    const idTxt=[roastDescHtml(r,false),r.mode?dashEsc('모드 '+r.mode):''].filter(Boolean).join(' · ');
+    const lossH='';
     return {score:o.score,html:`<div class="dash-bean" onclick="openDailyCupRoast('${r.id}')">
-      <div class="dash-bean-top"><b>${dashEsc(rowName(r))}</b>${badgeHtml(o,frzMark(myAdv))}</div>
+      <div class="dash-bean-top"><b>${batchLabelHtml(r)}</b>${badgeHtml(o,frzMark(myAdv))}</div>
       <div class="dash-bean-sub">${idTxt}${lossH?' · '+lossH:''}
         <button class="dash-done" onclick="event.stopPropagation();dashMarkDone('${r.id}')">다 마심</button></div>${dashCupLine(cs,'이 배치')}</div>`};
   }).filter(Boolean);
   // 🧊 냉동 중인 배치 (잊지 않게 따로 표시, 누르면 바로 기록)
   const frz=[];
-  roasts.forEach(r=>{if(r.frozen&&roastHeld(r)){const bean=beanOfRoast(r);frz.push({label:dashFullName(r.bean_name,bean),rd:r.date,click:`openDailyCupRoast('${r.id}')`,g:r.frozen_g,q:frozenLeft(r)});}});
-  (db.roasted_beans||[]).forEach(b=>{if(b.frozen&&b.status!=='다 마심')frz.push({label:b.name,rd:b.roast_date,click:`openDailyCupRb('${b.id}')`,g:b.frozen_g,q:frozenLeft(b)});});
+  roasts.forEach(r=>{if(r.frozen&&roastHeld(r)){const bean=beanOfRoast(r);frz.push({label:roastAlias(r),rd:r.date,click:`openDailyCupRoast('${r.id}')`,g:r.frozen_g,q:frozenLeft(r)});}});
+  (db.roasted_beans||[]).forEach(b=>{if(b.frozen&&b.status!=='다 마심')frz.push({label:rbAlias(b),rd:b.roast_date,click:`openDailyCupRb('${b.id}')`,g:b.frozen_g,q:frozenLeft(b)});});
   // 같은 생두의 냉동 배치는 한 칩으로 묶음: "에티오피아 합타무 · 11/4~11/10분 · 6배치 · 15g×24"
   const frzG={};
   frz.forEach(x=>{const k=x.label;const g=frzG[k]=frzG[k]||{label:x.label,n:0,from:x.rd||'',to:x.rd||'',bags:0,gs:new Set(),click:x.click};
@@ -174,9 +173,9 @@ function renderDash(){
   const lossAvg=recent.length?(recent.reduce((s,r)=>s+(1-r.output_g/r.input_g),0)/recent.length*100).toFixed(1):'';
   const low=typeof beanUsage==='function'?inStock.map(b=>({b,u:beanUsage(b)})).filter(x=>x.u.remaining!==null&&x.u.remaining<300&&x.u.count>0).sort((a,b)=>a.u.remaining-b.u.remaining):[];
   const roastCard=`<div class="dash-card"><div class="dash-t">🔥 로스팅 <span>${lastDate?`마지막 ${dashMD(lastDate)} (${since===0?'오늘':since+'일 전'}) · ${lastBatch.length}배치`:'기록 없음'}${lossAvg?` · 손실 ${lossAvg}% (무게 정확한 ${recent.length}배치)`:''}</span></div>
-    ${lastBatch.length?`<div class="dash-chips">${lastBatch.map(r=>`<span>${dashEsc(dashShort(r.bean_name))} ${r.mode?r.mode+'-'+(r.dtr_pct?Math.round(parseFloat(r.dtr_pct)):'?'):''}${(()=>{const h=dcLossHtml(dcLossOfRoast(r));return h?' · '+h:'';})()}</span>`).join('')}</div>`:''}
-    ${unroasted.length?`<div class="dash-sub">로스팅 전 생두 ${unroasted.length}종</div><div class="dash-chips">${unroasted.map(b=>`<span>${dashEsc(dashShort(b.name))}</span>`).join('')}</div>`:''}
-    ${low.length?`<div class="dash-sub">얼마 안 남은 생두</div><div class="dash-chips">${low.map(x=>`<span class="${x.u.remaining<120?'warn':''}">${dashEsc(dashShort(x.b.name))} ≈${Math.max(0,Math.round(x.u.remaining))}g</span>`).join('')}</div>`:''}
+    ${lastBatch.length?`<div class="dash-chips">${lastBatch.map(r=>`<span>${dashEsc(roastAlias(r))} ${r.mode?r.mode+'-'+(r.dtr_pct?Math.round(parseFloat(r.dtr_pct)):'?'):''}${(()=>{const h=dcLossHtml(dcLossOfRoast(r));return h?' · '+h:'';})()}</span>`).join('')}</div>`:''}
+    ${unroasted.length?`<div class="dash-sub">로스팅 전 생두 ${unroasted.length}종</div><div class="dash-chips">${unroasted.map(b=>`<span>${dashEsc(beanAliasFull(b))}</span>`).join('')}</div>`:''}
+    ${low.length?`<div class="dash-sub">얼마 안 남은 생두</div><div class="dash-chips">${low.map(x=>`<span class="${x.u.remaining<120?'warn':''}">${dashEsc(beanAliasFull(x.b))} ≈${Math.max(0,Math.round(x.u.remaining))}g</span>`).join('')}</div>`:''}
     <div class="dash-btn-row"><button class="dash-btn" onclick="dashGoTab('timer')">🔥 빈본 타이머</button><button class="dash-btn ghost" onclick="dashGoTab('roasts')">로스팅 기록</button></div></div>`;
 
   el.innerHTML=`${typeof ntTodoCardHtml==='function'?ntTodoCardHtml():''}<div class="stat-row">${stats}</div>${sumCard}${cupCard}${beanCard}${roastCard}`;

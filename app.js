@@ -194,7 +194,7 @@ function showTab(name,el){
   if(name==='timer'){
     const fr=document.getElementById('timerFrame');
     if(!fr.getAttribute('src')){
-      fr.src='binbon_timer.html?v=20261129c';
+      fr.src='binbon_timer.html?v=20261130b';
       fr.addEventListener('load',function(){
         fr.contentWindow.postMessage({type:'beans_list',beans:db.beans,roasts:db.roasts,tastes:window.roastTasteMap?roastTasteMap():{},notes:window.ntDirMap?ntDirMap():{}},'*');
         if(window.planApplyToTimer)setTimeout(()=>planApplyToTimer(true),150);

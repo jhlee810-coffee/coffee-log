@@ -31,7 +31,7 @@ function roastLevelNum(r,kind){
   return v==null?null:Math.max(0,Math.min(10,Math.round(v*10)/10));
 }
 function rlNameOf(v){if(v==null)return '';for(const [m,n] of RL_CUTS)if(v<m)return n;return '다크';}
-function roastLevelName(r){const v=roastLevelNum(r,'cross');return v!=null?rlNameOf(v):((r&&r.roast_level)||'');}   // 화면 이름은 새 수치로 계산 (저장된 roast_level은 그대로 두되 수치를 못 구할 때만 씀)
+function roastLevelName(r){return typeof roastZone==='function'?roastZone(r):((r&&r.roast_level)||'');}   // 2026-11-30: 화면의 배전 구간 이름은 DTR 구간(alias.js roastZone)으로. 배전 수치(roastLevelNum)는 숙성 계산에만 씀
 
 /* ═══ 2. 기본값 ═══ (일)
    내 로스팅: 시작 7 · 최적기 10~12(케냐·에티오피아 워시드) 또는 10~14(그 외) · 끝 28

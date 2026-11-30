@@ -66,16 +66,18 @@ function ecBatchMap(){ // 같은 날 몇 번째 배치였는지 (기록 순서 �
   (db.roasts||[]).forEach(r=>{cnt[r.date]=(cnt[r.date]||0)+1;m[r.id]=+r.batch_no||cnt[r.date];});  // 저장된 배치 순서 우선
   return m;
 }
-function ecShort(name){ // "케냐 카구모 AA 2026" → "카구모"
-  const w=String(name||'').trim().split(/\s+/);
-  const origins=new Set((db.beans||[]).map(b=>b.origin).filter(Boolean));
-  if(w.length>1&&origins.has(w[0]))w.shift();
-  return w[0]||'';
+/* 2026-11-30: 이름은 별칭(alias.js)으로. 비교 칸(A/B/C) 하나를 주면 그 칸의 별칭 */
+function ecAl(s){
+  if(!s)return '';
+  if(s.roast_id){const r=(db.roasts||[]).find(x=>x.id===s.roast_id);if(r)return roastAlias(r);}
+  if(s.rb_id){const b=(db.roasted_beans||[]).find(x=>x.id===s.rb_id);if(b)return rbAlias(b);}
+  return nameAlias(s.bean,s.bean_id);
 }
+function ecShort(name){return nameAlias(name);}   // 옛 호출 호환 (이름 글자만 있을 때)
 function ecVariant(s){ // "2번 12%"
   if(!s)return '';
   const parts=[];
-  if(s.mode)parts.push(s.mode+'번');
+  if(s.mode)parts.push('모드'+s.mode);
   if(s.dtr!==''&&s.dtr!=null)parts.push(s.dtr+'%');
   return parts.join(' ');
 }
@@ -90,10 +92,10 @@ function ecPickWord(p){return p==='A'?'A':p==='B'?'B':p==='C'?'C':p==='same'?'�
 function ecSummary(rec){
   if(rec.kind==='brew')return bcSummary(rec);
   const A=rec.A,B=rec.B;
-  const same=ecShort(A.bean)===ecShort(B.bean);
+  const same=ecAl(A)===ecAl(B);
   let head;
-  if(same) head=`${ecMD(rec.date)} ${ecShort(A.bean)} · ${ecSideLabel(A,B)} (A) vs ${ecSideLabel(B,A)} (B)`;
-  else head=`${ecMD(rec.date)} ${ecShort(A.bean)} ${ecSideLabel(A,B)} (A) vs ${ecShort(B.bean)} ${ecSideLabel(B,A)} (B)`;
+  if(same) head=`${ecMD(rec.date)} ${ecAl(A)} · ${ecSideLabel(A,B)} (A) vs ${ecSideLabel(B,A)} (B)`;
+  else head=`${ecMD(rec.date)} ${ecAl(A)} ${ecSideLabel(A,B)} (A) vs ${ecAl(B)} ${ecSideLabel(B,A)} (B)`;
   head=head.replace(/\s+\(/g,' (').replace(/\s{2,}/g,' ');
   const parts=['aroma','acid','sweet','after','green'].filter(k=>rec.picks&&rec.picks[k]).map(k=>`${EC_QS.find(q=>q.key===k).label} ${ecPickWord(rec.picks[k])}`);
   const fin=rec.picks.final==='same'?'비김':rec.picks.final;
@@ -140,10 +142,9 @@ function ecSideCard(side){
       <div class="ec-side-btns"><button class="ec-bigbtn" onclick="ecOpenPick('${side}')">로스팅 기록에서 고르기</button>
       <button class="ec-bigbtn ghost" onclick="ecOpenManual('${side}')">직접 입력</button></div></div>`;
   }
-  const meta=[s.roast_date?ecMD(s.roast_date)+' 로스팅':'',s.mode?s.mode+'번 모드':'',s.dtr?'DTR '+s.dtr+'%':'',
-    ecLossTxt(s)].filter(Boolean).join(' · ');
-  return `<div class="ec-side"><div class="ec-side-hd"><span class="ec-badge">${side}</span><span class="ec-side-name">${ecEsc(s.bean)}</span></div>
-    <div class="ec-side-meta">${ecEsc(meta)} · ${deg!=null?`디개싱 <b>${deg}일</b>`:'디개싱 일수 알 수 없음(로스팅 날짜 없음)'}${s.memo?`<br>메모: ${ecEsc(s.memo)}`:''}</div>
+  const meta=dcSelMetaHtml(s);   // 11/7 로스팅 · 3번 · 미디엄 DTR 12% · 손실 11.8% · 모드 2
+  return `<div class="ec-side"><div class="ec-side-hd"><span class="ec-badge">${side}</span><span class="ec-side-name">${ecEsc(ecAl(s))}</span></div>
+    <div class="ec-side-meta">${meta} · ${deg!=null?`<b>${_ec.date===today()?'오늘 ':''}${deg}일째</b>`:'일째 알 수 없음(로스팅 날짜 없음)'}${s.memo?`<br>메모: ${ecEsc(s.memo)}`:''}</div>
     <div class="ec-side-btns sm"><button class="btn2" onclick="ecOpenPick('${side}')">다시 고르기</button>
     <button class="btn2" onclick="ecOpenManual('${side}')">직접 수정</button></div></div>`;
 }
@@ -217,7 +218,7 @@ function ecSelfGuide(){
 function ecRevealHtml(){
   const e=_ec;if(e.blindMode!=='self')return '';
   if(e.editId)return `<div class="ec-card"><div class="ec-card-t">✅ 정답 확인</div><div class="ec-hint">1번 자리 = ${ecEsc(e.seat1||e.order[0])} · 2번 자리 = ${ecEsc(e.order[1])}</div></div>`;
-  const nm=k=>e[k]?ecShort(e[k].bean)+' '+ecVariant(e[k]):'';
+  const nm=k=>e[k]?ecAl(e[k])+' '+ecVariant(e[k]):'';
   return `<div class="ec-card" id="ecReveal"><div class="ec-card-t">✅ 정답 확인 <span class="ec-req">필수</span></div>
     <div class="ec-stage-g">볼을 들어 바닥을 확인하세요</div>
     <div class="ec-q-txt">1번 자리는?</div>
@@ -243,7 +244,7 @@ function ecFormHtml(){
   const tour=e.tournament_id?`<div class="ec-tour-note">🏆 토너먼트 ${e.round}번째 비교 — 지난 승자가 A 자리에 들어가 있어요</div>`:'';
   const blindBtn=(m,l)=>`<button class="ec-pick${e.blindMode===m?' on':''}" onclick="ecSetBlind('${m}')">${l}</button>`;
   const blindInfo=e.blindMode==='app'?`<div class="ec-hint">어느 원두가 몇 번 컵인지 무작위로 섞었어요. 저장할 때 정답을 알려 줘요.</div><div class="ec-blind-box">
-      <div>컵 바닥 표시용: <b>1번 컵 = ${e.revealed?ecEsc(e.order[0]+' · '+ecShort(e[e.order[0]]?.bean||'')):'?'}</b> / <b>2번 컵 = ${e.revealed?ecEsc(e.order[1]+' · '+ecShort(e[e.order[1]]?.bean||'')):'?'}</b></div>
+      <div>컵 바닥 표시용: <b>1번 컵 = ${e.revealed?ecEsc(e.order[0]+' · '+ecAl(e[e.order[0]])):'?'}</b> / <b>2번 컵 = ${e.revealed?ecEsc(e.order[1]+' · '+ecAl(e[e.order[1]])):'?'}</b></div>
       ${e.revealed?'':'<button class="btn2" onclick="ecReveal()">정답 보기</button>'}
       <button class="btn2" onclick="ecShuffle()">다시 섞기</button></div>`:e.blindMode==='self'&&!e.editId?ecSelfGuide():'';
   return `<div class="sh"><div class="stl">${e.editId?'쉬운 커핑 수정':'새 비교'}</div><button class="btn2" onclick="ecCancel()">닫기</button></div>
@@ -316,7 +317,7 @@ function ecOpenPick(side){
   document.getElementById('ecPickTitle').textContent=side+' 자리에 넣을 로스팅 고르기';
   const inp=document.getElementById('ecPickSearch');
   const other=_ec[side==='A'?'B':'A'];
-  inp.value=other?ecShort(other.bean):'';   // 같은 생두끼리 비교가 많아서 다른 쪽 생두로 미리 거름
+  inp.value=other?ecAl(other):'';   // 같은 생두끼리 비교가 많아서 다른 쪽 생두로 미리 거름
   ecRenderPickList();
   openMo('moEcPick');
 }
@@ -386,7 +387,7 @@ function ecSubmit(){
   const remap=o=>{const r={};Object.entries(o||{}).forEach(([k,v])=>{if(v&&v.length)r[seatMap[k]||k]=v.slice();});return r;};
   const cupA=remap(e.cupAroma),cupI=remap(e.cupIssue);
   if(mode==='app'&&!e.revealed){
-    const who=k=>`${k} · ${e[k].bean} ${ecVariant(e[k])}`.trim();
+    const who=k=>`${k} · ${ecAl(e[k])} ${ecVariant(e[k])}`.trim();
     alert(`정답 공개!\n\n1번 컵 = ${who(e.order[0])}\n2번 컵 = ${who(e.order[1])}`);
   }
   const list=ecLoad();
@@ -425,10 +426,10 @@ function ecDoneHtml(){
   const rec=ecLoad().find(x=>x.id===_ecLastId);
   if(!rec){_ecView='list';return ecListHtml();}
   const w=rec.picks.final;
-  const winTxt=w==='same'?'비김':`${w} 승 — ${ecEsc(rec[w].bean)} ${ecEsc(ecVariant(rec[w]))}`;
+  const winTxt=w==='same'?'비김':`${w} 승 — ${ecEsc(ecAl(rec[w]))} ${ecEsc(ecVariant(rec[w]))}`;
   return `<div class="sh"><div class="stl">저장 완료</div></div>
   <div class="ec-card"><div class="ec-done-big">${winTxt}</div><div class="ec-sum">${ecEsc(rec.summary)}</div>
-  ${rec.blind_mode==='self'?`<div class="ec-done-seat">1번 자리 = ${ecEsc(ecShort(rec[rec.blind_order[0]].bean)+' '+ecVariant(rec[rec.blind_order[0]]))} (${rec.blind_order[0]})<br>2번 자리 = ${ecEsc(ecShort(rec[rec.blind_order[1]].bean)+' '+ecVariant(rec[rec.blind_order[1]]))} (${rec.blind_order[1]})</div>`
+  ${rec.blind_mode==='self'?`<div class="ec-done-seat">1번 자리 = ${ecEsc(ecAl(rec[rec.blind_order[0]])+' '+ecVariant(rec[rec.blind_order[0]]))} (${rec.blind_order[0]})<br>2번 자리 = ${ecEsc(ecAl(rec[rec.blind_order[1]])+' '+ecVariant(rec[rec.blind_order[1]]))} (${rec.blind_order[1]})</div>`
     :rec.blind&&rec.blind_order?`<div class="ec-hint">블라인드 정답: 1번 컵 = ${rec.blind_order[0]}, 2번 컵 = ${rec.blind_order[1]}</div>`:''}</div>
   <button class="ec-save" onclick="ecNextFromWinner('${rec.id}')">🏆 승자로 다음 비교하기</button>
   <div class="ec-pick-row two" style="margin-top:10px"><button class="ec-pick" onclick="ecChoose()">새 비교 시작</button><button class="ec-pick" onclick="ecGo('list')">기록 보기</button></div>`;
@@ -436,8 +437,8 @@ function ecDoneHtml(){
 function ecNextFromWinner(id){
   const rec=ecLoad().find(x=>x.id===id);if(!rec)return;
   if(rec.picks.final==='same'){
-    document.getElementById('ecKeepA').textContent='A 남기기 · '+ecShort(rec.A.bean)+' '+ecVariant(rec.A);
-    document.getElementById('ecKeepB').textContent='B 남기기 · '+ecShort(rec.B.bean)+' '+ecVariant(rec.B);
+    document.getElementById('ecKeepA').textContent='A 남기기 · '+ecAl(rec.A)+' '+ecVariant(rec.A);
+    document.getElementById('ecKeepB').textContent='B 남기기 · '+ecAl(rec.B)+' '+ecVariant(rec.B);
     document.getElementById('moEcKeep').dataset.id=id;
     openMo('moEcKeep');return;
   }
@@ -467,7 +468,7 @@ function ecMatch(rec,q){
 }
 function ecTally(list){
   const t={};
-  const key=s=>`${s.bean}${ecVariant(s)?' – '+(s.mode?s.mode+'번 모드 ':'')+(s.dtr?s.dtr+'%':''):''}`.trim();
+  const key=s=>`${ecAl(s)}${ecVariant(s)?' – '+(s.mode?s.mode+'번 모드 ':'')+(s.dtr?s.dtr+'%':''):''}`.trim();
   list.forEach(r=>{
     const f=r.picks.final;
     [['A','B'],['B','A']].forEach(([me,op])=>{
@@ -494,7 +495,7 @@ function ecListHtml(){
     seen.add(k);
     const g=grp.slice().sort((a,b)=>(a.round||1)-(b.round||1));
     const last=g[g.length-1],ws=ecWinnerSide(last);
-    const champ=ws?`${ecShort(last[ws].bean)} ${ecVariant(last[ws])}${last.picks.final==='same'?' (비김 후 남김)':''}`:'마지막 판 비김';
+    const champ=ws?`${ecAl(last[ws])} ${ecVariant(last[ws])}${last.picks.final==='same'?' (비김 후 남김)':''}`:'마지막 판 비김';
     const shown=g.filter(x=>ecMatch(x,q)).reverse();
     return `<div class="ec-tour"><div class="ec-tour-hd">🏆 토너먼트 ${ecMD(g[0].date)} · ${g.length}판 · 최종 승자: <b>${ecEsc(champ)}</b></div>${shown.map(x=>ecRowHtml(x,true)).join('')}</div>`;
   }).join('');
@@ -505,9 +506,9 @@ function ecListHtml(){
 }
 function ecRowHtml(r,inTour){
   if(r.kind==='brew')return bcRowHtml(r);
-  return `<div class="ec-row"><div class="ec-row-sum">${inTour?`<span class="ec-round">${r.round}판</span>`:''}${ecEsc(r.summary||ecSummary(r))}</div>
+  return `<div class="ec-row"><div class="ec-row-sum">${inTour?`<span class="ec-round">${r.round}판</span>`:''}${ecEsc(ecSummary(r))}</div>
     ${r.memo?`<div class="ec-row-memo">“${ecEsc(r.memo)}”</div>`:''}
-    <div class="ec-row-meta">디개싱 A ${r.A.degas_days??'-'}일 · B ${r.B.degas_days??'-'}일${r.keep?` · 비김 후 ${r.keep} 남김`:''}</div>
+    <div class="ec-row-meta">A ${r.A.degas_days??'-'}일째에 마심 · B ${r.B.degas_days??'-'}일째에 마심${r.keep?` · 비김 후 ${r.keep} 남김`:''}</div>
     <div class="ec-row-btns"><button class="btn2" onclick="ecEdit('${r.id}')">수정</button><button class="btnd" onclick="ecDelete('${r.id}')">삭제</button></div></div>`;
 }
 function ecSetFilter(v){

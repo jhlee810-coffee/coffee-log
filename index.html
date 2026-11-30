@@ -6,7 +6,7 @@
 <title>Coffee Log</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500;600&family=Josefin+Sans:wght@300;400;600;700&family=Playfair+Display:ital,wght@0,700;1,400&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261129c">
+<link rel="stylesheet" href="style.css?v=20261130b">
 </head>
 <body>
 
@@ -158,6 +158,7 @@
     <div class="mtitle" id="bfTitle">생두 추가</div>
     <input type="hidden" id="bfId">
     <div class="fg"><label class="fl">원두명 *</label><input class="inp" id="f_bn" placeholder="케냐 카리미쿠이 AA"></div>
+    <div class="fg"><label class="fl">별칭 <span class="fl-hint">비우면 자동 · 직접 고치면 그대로 둠</span></label><input class="inp" id="f_bal" placeholder="예: 케냐-카구모-W"></div>
     <div class="fr">
       <div class="fg"><label class="fl">원산지</label><select class="sel" id="f_bo"></select></div>
       <div class="fg"><label class="fl">가공방식</label><select class="sel" id="f_bp"></select></div>
@@ -771,25 +772,26 @@
 </div>
 
 <script src="data.js?v=20260528f"></script>
-<script src="app.js?v=20261130a"></script>
-<script src="dashboard.js?v=20261129c"></script>
-<script src="beans.js?v=20261129c"></script>
-<script src="roasts.js?v=20261117b"></script>
+<script src="alias.js?v=20261130b"></script>
+<script src="app.js?v=20261130b"></script>
+<script src="dashboard.js?v=20261130b"></script>
+<script src="beans.js?v=20261130b"></script>
+<script src="roasts.js?v=20261130b"></script>
 <script src="brewing.js?v=20261106a"></script>
 <script src="wishlist.js?v=20261106a"></script>
-<script src="cupping.js?v=20260528f"></script>
-<script src="easycup.js?v=20261118b"></script>
-<script src="cupplan.js?v=20261118b"></script>
-<script src="dailycup.js?v=20261130a"></script>
-<script src="brewcmp.js?v=20261128c"></script>
-<script src="roasted.js?v=20261127a"></script>
+<script src="cupping.js?v=20261130b"></script>
+<script src="easycup.js?v=20261130b"></script>
+<script src="cupplan.js?v=20261130b"></script>
+<script src="dailycup.js?v=20261130b"></script>
+<script src="brewcmp.js?v=20261130b"></script>
+<script src="roasted.js?v=20261130b"></script>
 <script src="shops.js?v=20261122a"></script>
-<script src="datafix.js?v=20261115a"></script>
-<script src="rest.js?v=20261118b"></script>
+<script src="datafix.js?v=20261130b"></script>
+<script src="rest.js?v=20261130b"></script>
 <script src="notes.js?v=20261129c"></script>
-<script src="plan.js?v=20261129a"></script>
+<script src="plan.js?v=20261130b"></script>
 <script src="paste.js?v=20261110b"></script>
-<script src="labels.js?v=20261122b"></script>
+<script src="labels.js?v=20261130b"></script>
 <script>
 // 빈본 타이머 ↔ 로스트 로그 연계
 window.addEventListener('message', function(e){

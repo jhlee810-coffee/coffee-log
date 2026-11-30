@@ -221,7 +221,7 @@ function predictPop(beanName,modeKey){
     const last=same[same.length-1],els=same.map(roastPopElapsed),le=roastPopElapsed(last);
     const isToday=last.date===todayStr();
     out={point:le,min:isToday?le:Math.min(...els),max:isToday?le:Math.max(...els),n:same.length,
-      src:isToday?`방금 #${last.batch_no||''} (오늘 같은 생두·${modeKey}번)`:`최근 ${md(last)} 같은 생두·${modeKey}번`+(same.length>1?` · 전체 ${same.length}회 잔여 ${fmt(ae-Math.min(...els))}~${fmt(ae-Math.max(...els))}`:'')};
+      src:isToday?`방금 ${last.batch_no?last.batch_no+'번째 ':''}(오늘 같은 생두·${modeKey}번)`:`최근 ${md(last)} 같은 생두·${modeKey}번`+(same.length>1?` · 전체 ${same.length}회 잔여 ${fmt(ae-Math.min(...els))}~${fmt(ae-Math.max(...els))}`:'')};
   }else{
     const oth=ok.map(r=>({m:+r.mode,e:roastPopElapsed(r)}));
     if(oth.length){const es=oth.map(x=>x.e);out={point:null,min:Math.min(...es),max:Math.max(...es),n:oth.length,src:`같은 생두 다른 모드(${[...new Set(oth.map(x=>x.m))].sort().join('·')}번) 참고`};}

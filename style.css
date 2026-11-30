@@ -1196,3 +1196,22 @@ html,body,button,.tb,.fc,.chip,.btn,.btn2,[onclick]{touch-action:manipulation;}
 .nt-imp-o{color:var(--muted);}
 .nt-imp-n{color:var(--text);}
 .nt-imp-s{margin-top:8px;font-size:12px;color:var(--muted);}
+
+/* 별칭 · 배전 구간 · 일째 · 이른 시음 (alias.js, 2026-11-30) */
+.zn{font-weight:800;}
+.dtr-unc{font-size:10px;font-weight:600;color:var(--muted);border:1px solid var(--b2);border-radius:5px;padding:0 4px;vertical-align:1px;}
+.age-chip{display:inline-block;font-size:12px;font-weight:800;color:var(--amber);border:1.5px solid var(--amber3);border-radius:7px;padding:0 7px;line-height:1.6;margin-right:6px;}
+.age-chip.frz{color:#7fb8ff;border-color:#7fb8ff;}
+.early-bdg{display:inline-block;font-size:10px;font-weight:800;color:var(--coral);border:1px solid var(--coral3);border-radius:5px;padding:0 5px;margin-left:4px;vertical-align:1px;white-space:nowrap;}
+.dc-row.early,.dc-hc.early{opacity:.55;}
+.dc-bigday{font-size:22px;font-weight:900;color:var(--amber);letter-spacing:-.02em;}
+.dc-sel-full{font-size:11px;color:var(--muted);margin-top:1px;word-break:keep-all;}
+.dc-restok{display:flex;align-items:center;gap:6px;margin-top:8px;}
+.dc-restok span{font-size:12px;color:var(--muted);margin-right:2px;}
+.dc-restok button{min-height:34px;padding:0 14px;border-radius:9px;border:1.5px solid var(--b2);background:transparent;color:var(--muted);font-size:13px;font-weight:700;font-family:inherit;cursor:pointer;}
+.dc-restok button.on{border-color:#7ed6a5;color:#7ed6a5;background:rgba(126,214,165,.1);}
+.dc-restok button.on.less{border-color:var(--coral);color:var(--coral);background:rgba(255,120,100,.1);}
+.bal{font-size:12px;font-weight:800;color:var(--amber);margin-bottom:2px;letter-spacing:.01em;word-break:keep-all;}
+.rbean-full{font-size:11px;color:var(--muted);margin-bottom:3px;}
+.bd-batch{padding:7px 0;border-top:1px solid var(--b1);font-size:13px;line-height:1.5;}
+.bd-desc{font-size:12px;color:var(--muted);}

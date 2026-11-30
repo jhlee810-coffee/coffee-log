@@ -23,7 +23,7 @@ function cpShort(n){const w=String(n||'').trim().split(/\s+/),o=new Set((db.bean
 function cpRoastInfo(r){
   if(!r)return '';
   const dtr=ecRoastDTR(r);
-  return [cpShort(r.bean_name),(r.mode||'?')+'-'+(dtr||'?'),ecLossTxt({roast_id:r.id,loss:ecRoastLoss(r)}),r.total_time?'총 '+r.total_time:''].filter(Boolean).join(' · ');
+  return [roastAlias(r),(r.mode||'?')+'-'+(dtr||'?'),ecLossTxt({roast_id:r.id,loss:ecRoastLoss(r)}),r.total_time?'총 '+r.total_time:''].filter(Boolean).join(' · ');
 }
 // "11/7#1" → 로스팅 기록 (연도는 계획 날짜 기준, 계획 달보다 큰 달이면 작년)
 function cpFindRef(ref,planDate){
@@ -35,7 +35,7 @@ function cpFindRef(ref,planDate){
 function cpProf(r){const d=ecRoastDTR(r);return (r.mode||'?')+'-'+(d?Math.round(+d):'?');}   // 2-12 (번호 대신 모드-DTR로 구별)
 function cpItemLabel(it){
   const a=cpRoast(it.a_roast_id),b=cpRoast(it.b_roast_id);
-  const sa=a?cpShort(a.bean_name):(it.a_ref||'?'),sb=b?cpShort(b.bean_name):(it.b_ref||'?');
+  const sa=a?roastAlias(a):(it.a_ref||'?'),sb=b?roastAlias(b):(it.b_ref||'?');
   const diffDay=a&&b&&a.date!==b.date;   // 날짜가 다르면 날짜도 같이
   const pa=a?cpProf(a)+(diffDay?' '+ecMD(a.date):''):'',pb=b?cpProf(b)+(diffDay?' '+ecMD(b.date):''):'';
   return sa===sb?`${sa} ${pa} vs ${pb}`:`${sa} ${pa} vs ${sb} ${pb}`;
@@ -139,7 +139,7 @@ function cpResult(it){
   if(it.status!=='done')return '';
   const rec=ecLoad().find(x=>x.id===it.ec_id);if(!rec)return '저장됨';
   const f=rec.picks.final;
-  const x=rec[f];return f==='same'?'비김':`${cpShort(x.bean)}${x.batch?' #'+x.batch:''} · ${x.mode||'?'}-${x.dtr||'?'} (${f})`;
+  const x=rec[f];return f==='same'?'비김':`${ecAl(x)} · 모드${x.mode||'?'} ${x.dtr||'?'}% (${f})`;
 }
 function cpOpenList(){
   const p=cpGet();if(!p){cpOpenEditor();return;}

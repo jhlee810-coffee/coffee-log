@@ -95,8 +95,8 @@ function renderRoastedBeans(){
   const inKind=it=>_rbKind==='all'||(_rbKind==='own'?it.kind==='own':_rbKind==='bought'?it.kind==='bought':!!it.frozen);
   const inState=it=>_rbFilter==='all'||(_rbFilter==='done'?!it.held:it.held);
   const text=it=>it.kind==='own'
-    ?[it.rec.bean_name,it.bean.origin,it.bean.process,it.bean.cup_notes,it.bean.shop].join('')
-    :[it.rec.name,it.rec.roastery,it.rec.origin,it.rec.process,it.rec.cup_notes].join('');
+    ?[it.rec.bean_name,roastAlias(it.rec),it.bean.origin,it.bean.process,it.bean.cup_notes,it.bean.shop].join('')
+    :[it.rec.name,rbAlias(it.rec),it.rec.roastery,it.rec.origin,it.rec.process,it.rec.cup_notes].join('');
   // 원산지·구매처 칩 (생두 탭과 같은 모양): 지금 보이는 종류·상태 안에서만, 각각 가나다순
   const base=all.filter(it=>inKind(it)&&inState(it));
   const srt=a=>[...new Set(a.filter(Boolean))].sort((x,y)=>String(x).localeCompare(String(y),'ko'));
@@ -110,8 +110,8 @@ function renderRoastedBeans(){
     const own=it.kind==='own';
     const k=own?'b:'+(it.bean.id||it.rec.bean_name):'rb:'+String(it.rec.name).replace(/\s+/g,'');
     if(!(k in gi)){gi[k]=groups.length;groups.push({k,own,
-      title:own?(it.bean.group_name||it.bean.name||it.rec.bean_name):it.rec.name,
-      sub:own?[rbGroupSub(true,it.bean,it.rec),it.bean.shop].filter(Boolean).join(' '):rbGroupSub(false,null,it.rec),
+      title:own?(it.bean.id?beanAliasFull(it.bean):roastAlias(it.rec)):rbAlias(it.rec),
+      sub:own?[it.bean.name||it.rec.bean_name,rbGroupSub(true,it.bean,it.rec),it.bean.shop].filter(Boolean).join(' · '):[it.rec.name,rbGroupSub(false,null,it.rec)].filter(Boolean).join(' · '),
       notes:own?(it.bean.cup_notes||''):(it.rec.cup_notes||''),items:[]});}
     groups[gi[k]].items.push(it);
   });
@@ -156,15 +156,14 @@ function rbItemHtml(it){
   const cups=(db.dailycups||[]).filter(c=>c.bean_info&&(own?c.bean_info.roast_id===r.id:c.bean_info.rb_id===r.id));
   const avg=cups.length?(cups.reduce((a,c)=>a+(+c.stars||0),0)/cups.length).toFixed(1):'';
   const md=d=>d?(+d.slice(5,7))+'/'+(+d.slice(8,10)):'';
-  const prof=own&&r.mode?`${r.mode}-${r.dtr_pct?Math.round(parseFloat(r.dtr_pct)):'?'}`:'';   // 배치 순서(#n)는 안 보임
-  const lossH=own&&typeof dcLossHtml==='function'?dcLossHtml(dcLossOfRoast(r)):'';
+  const head=own?[md(it.date)||'날짜 없음',r.batch_no?r.batch_no+'번':'',roastZone(r)].filter(Boolean).join(' · '):(md(it.date)||'날짜 없음')+' 로스팅';   // "11/10 · 3번 · 미디엄"
   const remain=it.held?(own?ownRemainG(r):boughtRemainG(r)):0;
-  const meta=own
-    ?[r.input_g&&r.output_g?`${r.input_g}→${r.output_g}g`:'',(typeof roastLevelName==='function'?roastLevelName(r):r.roast_level)||'',cups.length?`${cups.length}잔 ★${avg}`:'',giftText(r),it.held?`잔량 ≈ ${remain}g`:''].filter(Boolean).join(' · ')
-    :[r.weight_g?r.weight_g+'g':'',r.price?Number(r.price).toLocaleString()+'원':'',r.buy_date?'구매 '+md(r.buy_date):'',cups.length?`${cups.length}잔 ★${avg}`:'',giftText(r),it.held?`잔량 ≈ ${remain}g`:''].filter(Boolean).join(' · ');
+  const metaH=own
+    ?[roastDescHtml(r,false),r.mode?rbEsc('모드 '+r.mode):'',r.input_g&&r.output_g?rbEsc(`${r.input_g}→${r.output_g}g`):'',cups.length?rbEsc(`${cups.length}잔 ★${avg}`):'',rbEsc(giftText(r)),it.held?rbEsc(`잔량 ≈ ${remain}g`):''].filter(Boolean).join(' · ')
+    :[r.weight_g?r.weight_g+'g':'',r.price?Number(r.price).toLocaleString()+'원':'',r.buy_date?'구매 '+md(r.buy_date):'',cups.length?`${cups.length}잔 ★${avg}`:'',giftText(r),it.held?`잔량 ≈ ${remain}g`:''].filter(Boolean).map(rbEsc).join(' · ');
   const stBadge=!it.held?`<span class="rbi-st off">${own&&it.state==='gift'?'🎁 나눔':'다 마심'}</span>`
-    :it.frozen?`<span class="rbi-st frz">${rbEsc(frozenText(r).replace(/ · .*$/,'')||'🧊 냉동')}</span>`
-    :`<span class="rbi-st" style="color:${s.st.c};border-color:${s.st.c}">${s.age!=null?s.age+'일차 · ':''}${s.st.l||''}</span>`;
+    :it.frozen?`<span class="rbi-st frz">${rbEsc((frozenText(r).replace(/ · .*$/,'')||'🧊 냉동')+(s.age!=null?' · '+s.age+'일째':''))}</span>`
+    :`<span class="rbi-st" style="color:${s.st.c};border-color:${s.st.c}">${s.age!=null?'오늘 '+s.age+'일째 · ':''}${s.st.l||''}</span>`;
   const btn=(on,fn,l)=>`<button class="${on?'on':''}" onclick="${fn}">${l}</button>`;
   const kd=own?'roast':'rb';
   const frzBtn=btn(it.frozen,`lbVacFrz('${kd}','${r.id}')`,it.frozen?'🧊 '+(frozenLeft(r)==null?'냉동 중':frozenLeft(r)+'봉')+' · 수정':'🧊 진공·냉동');
@@ -175,8 +174,8 @@ function rbItemHtml(it){
     :btn(0,`openDailyCupRb('${r.id}')`,'☕ 한 잔 기록')+(it.held?frzBtn:'')+(it.held?btn(0,`lbVacOpen('rb','${r.id}','gift')`,'🎁 나눔'):'')
       +btn(!it.held,`rbToggleDone('${r.id}')`,'다 마심'));
   return `<div class="rbi ${own?'own':'bought'}${it.held?'':' off'}" onclick="${own?`openRoastDetail('${r.id}')`:`openRbForm('${r.id}')`}">
-    <div class="rbi-top">${own?'<span class="rbi-tag">🔥 직접 로스팅</span>':`<span class="rb-shop">${rbEsc(r.roastery||'구매')}</span>`}<b>${rbEsc(md(it.date)||'날짜 없음')} 로스팅${prof?' · '+rbEsc(prof):''}${lossH?' · '+lossH:''}</b>${stBadge}</div>
-    ${meta?`<div class="rbi-meta">${rbEsc(meta)}</div>`:''}
+    <div class="rbi-top">${own?'<span class="rbi-tag">🔥 직접 로스팅</span>':`<span class="rb-shop">${rbEsc(r.roastery||'구매')}</span>`}<b>${rbEsc(head)}</b>${stBadge}</div>
+    ${metaH?`<div class="rbi-meta">${metaH}</div>`:''}
     ${it.frozen?`<div class="rb-frz">${rbEsc(frozenText(r))}</div>`:''}
     <div class="rbi-act" onclick="event.stopPropagation()">${acts}</div></div>`;
 }
@@ -205,6 +204,8 @@ function rbRenderForm(){
     <div class="fg"><label class="fl">로스터리 *</label>
       ${roasteries?`<div class="dc-chips" style="margin-bottom:6px">${roasteries}</div>`:''}
       <input class="inp" placeholder="목록에 없으면 새로 입력 (다음부터 목록에 나옴)" value="${rbEsc(f.roastery)}" oninput="_rbForm.roastery=this.value"></div>
+    <div class="fg"><label class="fl">별칭 <span class="fl-hint">비우면 자동 · 직접 고치면 그대로 둠</span></label>
+      <input class="inp" placeholder="${rbEsc(f._id&&rbList().find(x=>x.id===f._id)?(alMaps().r[f._id]||''):'예: 에티-야예-W')}" value="${rbEsc(f.alias||'')}" oninput="_rbForm.alias=this.value"></div>
     <div class="fg"><label class="fl">로스팅 날짜 * <span class="fl-hint">봉투에 적힌 날짜</span></label>
       <input class="inp" type="date" value="${rbEsc(f.roast_date)}" oninput="_rbForm.roast_date=this.value" onchange="_rbForm.roast_date=this.value"></div>
     <div class="fg"><label class="fl">로스터리 권장 숙성 <span class="fl-hint">왼쪽 = 시음 시작일(비우면 7), 오른쪽 = 끝(비우면 28) · 최적기는 시작+5~7일 (내 기록으로 조정)</span></label>
@@ -243,11 +244,11 @@ function rbSave(){
   if(!f.name.trim()){alert('원두 이름을 넣어 주세요.');return;}
   if(!f.roastery.trim()){alert('로스터리를 넣어 주세요.');return;}
   if(!f.roast_date){alert('로스팅 날짜를 넣어 주세요. (디개싱 일수 계산에 필요해요)');return;}
-  const data={id:f._id||('rb_'+genId()),name:f.name.trim(),roastery:canonShop(f.roastery),roast_date:f.roast_date,buy_date:f.buy_date||'',
+  const data={id:f._id||('rb_'+genId()),name:f.name.trim(),alias:(f.alias||'').trim(),roastery:canonShop(f.roastery),roast_date:f.roast_date,buy_date:f.buy_date||'',
     origin:f.origin||'',process:f.process||'',level:f.level||'',weight_g:f.weight_g?String(f.weight_g):'',price:f.price||'',
     cup_notes:(f.cup_notes||'').trim(),memo:(f.memo||'').trim(),status:f.status||RB_STATUS_ON,decaf:!!f.decaf,rest_min:String(parseInt(f.rest_min)||''),rest_max:String(parseInt(f.rest_max)||'')};
   const list=rbList();const i=list.findIndex(x=>x.id===data.id);
-  if(i>=0)list[i]={...list[i],...data};else list.push(data);
+  if(i>=0){list[i]={...list[i],...data};if(!list[i].alias)delete list[i].alias;}else{if(!data.alias)delete data.alias;list.push(data);}
   saveDB();closeMo('moRbForm');renderRoastedBeans();
 }
 function rbDelete(){

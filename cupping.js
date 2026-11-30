@@ -139,8 +139,8 @@ function getSerialMap(){
 }
 
 function roastLabel(r, serialMap){
-  const sn    = serialMap[r.id] ? `#${String(serialMap[r.id]).padStart(2,'0')} ` : '';
-  const level = r.roast_level ? ` [${r.roast_level}]` : '';
+  const sn    = batchLabel(r)+' ';   // 2026-11-30: "별칭 M/D · N번 · 구간"
+  const level = '';
   const mode  = r.mode ? ` 모드${r.mode}` : '';
   let dtrVal  = r.dtr_pct;
   if(!dtrVal && r.pop_time && r.eject_time && r.mode){
@@ -152,7 +152,7 @@ function roastLabel(r, serialMap){
     ? ((+r.input_g - +r.output_g) / +r.input_g * 100).toFixed(1)
     : null;
   const loss  = (r.loss_pct || calcLoss) ? ` 손실${r.loss_pct || calcLoss}%` : '';
-  return `${sn}${r.date}${level}${mode}${dtr}${loss}`;
+  return `${sn}${level}${mode}${dtr}${loss}`.trim();
 }
 
 function clearWizTimer(){

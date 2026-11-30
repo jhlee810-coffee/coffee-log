@@ -17,7 +17,7 @@ function planCurIdx(p){p=p||planGet();if(!p)return -1;return p.items.findIndex(x
 function planEsc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function planBean(it){return (db.beans||[]).find(b=>b.id===it.bean_id)||null;}
 function planBeanName(it){const b=planBean(it);return b?b.name:(it.bean_name||'?');}
-function planShort(it){const n=planBeanName(it);return typeof dashShort==='function'?dashShort(n):n;}
+function planShort(it){const b=planBean(it);return b?beanAliasFull(b):nameAlias(it.bean_name||'');}   // 2026-11-30: 별칭
 function planHasEj(it){return it.ej!=null&&it.ej!=='';}
 function planFmtS(s){s=Math.max(0,Math.round(+s||0));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');}
 function planCapText(it){const a=[];if(it.cap_pop!=null&&it.cap_pop!=='')a.push('팝+'+it.cap_pop+'초');if(it.cap_el!=null&&it.cap_el!=='')a.push('경과 '+planFmtS(it.cap_el));return a.join(' / ');}   // 조건 배출 (빈본 타이머, 먼저 오는 쪽에서 알림)
