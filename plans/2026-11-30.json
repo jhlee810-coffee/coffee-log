@@ -1,16 +1,16 @@
 {
  "date": "2026-11-30",
- "version": 1,
+ "version": 2,
  "items": [
   {
-   "bean_id": "mppb2wiqjww",
-   "bean": "케냐 카루만디 AA",
+   "bean_id": "mwiofn6rmsy",
+   "bean": "케냐 카구모 AA",
    "mode": 8,
    "dtr": 12,
    "ej": 10,
    "input_g": 120,
    "gift": false,
-   "note": "케냐 자투리 섞음, 다크"
+   "note": "🔀 자투리 섞음, 다크"
   },
   {
    "bean_id": "mwiofn6rmsy",
