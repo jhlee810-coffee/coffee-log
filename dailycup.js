@@ -36,13 +36,13 @@ const DC_PRESETS=[
   {name:'펄사 미니 20',dripper:'펄사 미니',grinder:'ZP6',clicks:'75',coffee_g:'20',water_g:'300',dilute_g:'50',temp:'94',bloom:'1분',water:'백산수10+딥스골드1',
    steps:'스위치 닫고 블룸 50g → 1분 오픈 50g → 1:30 50g → 2:00 50g → 2:30 50g → 3:00 50g (총 300g) · 가수 50g'},
   {name:'10푸어 코만',dripper:'하리오 네오',grinder:'코만단테 C40',clicks:'40',coffee_g:'20',water_g:'310',dilute_g:'30',temp:'90',bloom:'30초',time:'3:15~3:30',water:'백산수10+딥스골드1',
-   steps:'필터 카펙 TH-2 (하리오 V60도 가능) · 블룸 40g → 0:30 60g → 1:00부터 약 15초 간격 센터 푸어 30g×7 (총 310g) → 3:15~3:30 다 떨어질 때까지 · 가수 30g'},
+   filter:'TH2',steps:'블룸 40g → 0:30 60g → 1:00부터 약 15초 간격 센터 푸어 30g×7 (총 310g) → 3:15~3:30 다 떨어질 때까지 · 가수 30g · 하리오 V60도 가능'},
   {name:'10푸어 ZP6',dripper:'하리오 네오',grinder:'ZP6',clicks:'80',coffee_g:'20',water_g:'310',dilute_g:'30',temp:'92',bloom:'30초',time:'3:15~3:30',water:'백산수10+딥스골드1',   // ZP6 분쇄도 8.0 (저장값 80 = 화면 8.0)
-   steps:'필터 카펙 TH-2 (하리오 V60도 가능) · 블룸 40g → 0:30 60g → 1:00부터 약 15초 간격 센터 푸어 30g×7 (총 310g) → 3:15~3:30 다 떨어질 때까지 · 가수 30g'},
+   filter:'TH2',steps:'블룸 40g → 0:30 60g → 1:00부터 약 15초 간격 센터 푸어 30g×7 (총 310g) → 3:15~3:30 다 떨어질 때까지 · 가수 30g · 하리오 V60도 가능'},
   {name:'더블블룸',dripper:'하리오 V60',grinder:'ZP6',clicks:'60',coffee_g:'15',water_g:'225',dilute_g:'10',temp:'92',bloom:'30초',time:'2:00~2:30',water:'백산수10+딥스골드1',
-   steps:'필터 TH-3 · 처음 45g 원 그리며 → 0:30 45g → 1:00 135g 강하게 푸어링 (총 225g) → 2:00~2:30에 끝 · 가수 10g'},
+   filter:'TH3',steps:'처음 45g 원 그리며 → 0:30 45g → 1:00 135g 강하게 푸어링 (총 225g) → 2:00~2:30에 끝 · 가수 10g'},
   {name:'더가비',dripper:'더가비',grinder:'ZP6',clicks:'55',coffee_g:'12',water_g:'215',dilute_g:'0',temp:'94',bloom:'',time:'3:00',water:'백산수10+딥스골드1',   // ZP6 분쇄도 5.5 (저장값 55 = 화면 5.5)
-   steps:'필터 하이플럭스 155 · 블룸 없이 처음부터 215g 붓기 → 3:00 추출 종료 (총 215g, 가수 없음)'},
+   filter:'하이플럭스 155',steps:'블룸 없이 처음부터 215g 붓기 → 3:00 추출 종료 (총 215g, 가수 없음)'},
 ];
 const DC_RECIPE_RENAMED={'세이 더블블룸':'더블블룸','SEY 더블블룸':'더블블룸'};   // 옛 이름 → 새 이름 (2026-11-22). 저장된 기록의 레시피 이름도 앱 열 때 바꿈
 function dcFixRecipeNames(){
@@ -54,6 +54,7 @@ function dcFixRecipeNames(){
   if(n&&typeof saveDB==='function')saveDB();
   return n;
 }
+const DC_FILTERS=['TH1','TH2','TH3','아바카'];   // 커피 한잔 기록의 필터 칩 (brew.filter 에 저장, 2026-12-01)
 const DC_MAIN_RECIPES=['10푸어 ZP6','더블블룸','펄사 미니 15','10푸어 코만'];   // 레시피 칩에 먼저 보일 5개 (나머지는 '기타'). 디카페인 원두는 짝 프리셋으로 자동 전환 (2026-11-17)
 const DC_BAD_TAGS=['향 약함','발효취·술 냄새','단맛 없음','밋밋함','떫음','물 같음(얇음)','풋내·곡물 냄새','탄맛·스모키','텁텁함(구운 빵 맛)','오래된 맛(종이·눅눅)'];
 const DC_BALANCE=[
@@ -126,15 +127,29 @@ function dcAlias(s){
 }
 function dcName(s){return dcAlias(s);}
 function dcLiveRoast(s){return s&&s.roast_id?(db.roasts||[]).find(x=>x.id===s.roast_id):null;}
-function dcBatchTxt(s){   // "에티-합타무-W 11/10 · 3번 · 미디엄"
+function dcBatchBits(s){   // 배치를 한눈에 알아보는 조각들: 날짜 · 모드-DTR · 손실 · 구간 · 번호(봉투 찾기용이라 맨 뒤)
+  const r=dcLiveRoast(s),own=!!(s&&s.roast_id);
+  const date=(s&&s.roast_date)||(r&&r.date)||'';
+  const o={date:date?dcMD(date):'',md:'',L:null,z:'',bn:''};
+  if(!own)return o;
+  const mode=r?r.mode:s.mode,dtr=r?alRoastDtr(r):(s.dtr&&!isNaN(+s.dtr)?+s.dtr:null);
+  o.md=mode?`${mode}${dtr!=null?'-'+alNum(dtr)+'%':''}`:(dtr!=null?'DTR '+alNum(dtr)+'%':'');
+  o.L=dcLossOfSnap(s);o.z=r?roastZone(r):'';o.bn=(r&&r.batch_no)||s.batch_no||'';
+  return o;
+}
+function dcBatchSuffix(s){   // 별칭 없이 "11/10 · 3-14.5% · 손실 14.2% · 미디엄 · 3번"
+  const o=dcBatchBits(s);
+  return [o.date,o.md,o.L?dcLossTxt(o.L):'',o.z,o.bn?o.bn+'번':''].filter(Boolean).join(' · ');
+}
+function dcBatchSuffixHtml(s,compact){   // compact: 좁은 버튼용 — 구간 이름 뺌
+  const o=dcBatchBits(s),lc=o.z&&typeof levelColor==='function'?levelColor(o.z):'inherit';
+  return [dcEsc(o.date),dcEsc(o.md),o.L?dcLossHtml(o.L):'',!compact&&o.z?`<b class="zn" style="color:${lc}">${dcEsc(o.z)}</b>`:'',o.bn?`<span class="bn">${dcEsc(o.bn)}번</span>`:''].filter(Boolean).join(' · ');
+}
+function dcBatchTxt(s){   // "에티-합타무-W 11/10 · 3-14.5% · 손실 14.2% · 미디엄 · 3번"
   if(!s)return '';
-  const r=dcLiveRoast(s);if(r)return batchLabel(r);
-  return [dcAlias(s)+(s.roast_date?' '+dcMD(s.roast_date):''),s.batch_no&&s.roast_id?s.batch_no+'번':''].filter(Boolean).join(' · ');
+  const x=dcBatchSuffix(s);return x?dcAlias(s)+' '+x:dcAlias(s);
 }
-function dcBatchSuffix(s){   // 별칭 없이 "M/D · N번 · 구간" (이름이 이미 위에 있을 때)
-  const r=dcLiveRoast(s);
-  return [s&&s.roast_date?dcMD(s.roast_date):'',r&&r.batch_no?r.batch_no+'번':(s&&s.batch_no&&s.roast_id?s.batch_no+'번':''),r?roastZone(r):''].filter(Boolean).join(' · ');
-}
+function dcBatchHtml(s){return dcEsc(dcAlias(s))+' '+dcBatchSuffixHtml(s);}
 function dcRoastDTR(r){
   let dtr=r.dtr_pct;
   if(!dtr&&r.pop_time&&r.eject_time&&r.mode){
@@ -161,9 +176,9 @@ function dcLossTxt(L,short){return L?(short?'':'손실 ')+L.v+'%'+(L.bad?'⚠':'
 function dcSelMetaHtml(sel){   // 고른 원두 박스 한 줄: 11/7 로스팅 · 3번 · 미디엄 DTR 12% · 손실 11.8% · 모드 2
   const own=!!sel.roast_id,r=own?dcLiveRoast(sel):null;
   return [sel.roast_date?dcEsc(dcMD(sel.roast_date)+' 로스팅'):'',
-    r?(r.batch_no?dcEsc(r.batch_no+'번'):''):'',
     own?(r?roastDescHtml(r):(sel.mode?dcEsc('모드 '+sel.mode+(sel.dtr?' · DTR '+Math.round(+sel.dtr)+'%':''))+(dcLossHtml(dcLossOfSnap(sel))?' · '+dcLossHtml(dcLossOfSnap(sel)):''):'')):(sel.rb_id?'':dcEsc(dcProfile(sel))),
     r&&r.mode?dcEsc('모드 '+r.mode):'',
+    r&&r.batch_no?`<span class="bn">${dcEsc(r.batch_no+'번')}</span>`:'',
     sel.manual?'직접 입력':'',sel.rb_id?`<span class="rb-shop">${dcEsc(sel.roastery||'구매')}</span>`:'',sel.frozen?'🧊 냉동':''].filter(Boolean).join(' · ');
 }
 function dcProfile(s){ // "3-12" (구매 원두는 로스터리)
@@ -228,7 +243,7 @@ function dcBrief(r,n){
 function dcBrewBrief(b){
   if(!b)return '';
   const g=b.grinder?b.grinder+(b.clicks?' '+dcClickLabel(b.grinder,b.clicks):''):'';
-  return [b.recipe||b.dripper,g,dcTempLabel(b.temp),b.coffee_g&&b.water_g?`${b.coffee_g}g→${b.water_g}g`:'',b.bloom?'불림 '+b.bloom:''].filter(Boolean).join(' · ');
+  return [b.recipe||b.dripper,b.filter,g,dcTempLabel(b.temp),b.coffee_g&&b.water_g?`${b.coffee_g}g→${b.water_g}g`:'',b.bloom?'불림 '+b.bloom:''].filter(Boolean).join(' · ');
 }
 /* 같은 배치로 마신 기록 / 같은 생두(다른 배치 포함)로 마신 기록 — 최근 순 */
 function dcCupsFor(sel,recs){const k=dcBatchKey(sel||{});return (recs||dcSortedRecords()).filter(r=>dcBatchKey(r.bean_info||{})===k);}
@@ -365,7 +380,7 @@ function dcNew(){
   const lb=dcLastBrew();
   _dc={editId:null,date:today(),sel:null,stars:0,balance:'',strength:'',good:[],bad:[],
        rest_ok:'',sweet:0,acidity:'',aroma:'',notes_felt:[],aroma_level:'',aroma_types:[],issues:[],cool:[],memo_hot:'',memo_cool:'',
-       brew:{recipe:lb.recipe||'',dripper:lb.dripper||'',grinder:lb.grinder||'',clicks:lb.clicks||'',
+       brew:{recipe:lb.recipe||'',dripper:lb.dripper||'',filter:lb.filter||'',grinder:lb.grinder||'',clicks:lb.clicks||'',
              coffee_g:lb.coffee_g||'',water_g:lb.water_g||'',temp:lb.temp||DC_TEMP_DEFAULT,time:lb.time||'',
              bloom:lb.bloom||'',dilute_g:lb.dilute_g||'',water:lb.water||DC_WATERS[0]},
        memo:'',more:false};
@@ -409,7 +424,7 @@ function dcEntryHtml(){
     const on=e.sel&&dcBatchKey(e.sel)===dcBatchKey(s);
     const stl=x.fz?'🧊 냉동':(x.st.short||x.st.l);
     return `<button class="dc-qbatch${on?' on':''}${x.fz?' frz':''}" onclick="dcSelect({...window._dcQuick[${i}].snap})">
-      <b class="dc-qname">${dcEsc(nm)}</b><span>${dcEsc(s.rb_id?dcMD(s.roast_date):dcBatchSuffix(s))}</span>${(()=>{const h=s.roast_id?dcLossHtml(dcLossOfSnap(s)):'';return h?`<span class="dc-q-loss">${h}</span>`:'';})()}<i class="dc-q-ev">${x.fz?'🧊 ':'오늘 '}${x.age}일째 · ${dcEsc(stl)}${x.avg!=null?' ★'+x.avg.toFixed(1):''}</i></button>`;
+      <b class="dc-qname">${dcEsc(nm)}</b><span>${s.rb_id?dcEsc(dcMD(s.roast_date)):dcBatchSuffixHtml(s,true)}</span><i class="dc-q-ev">${x.fz?'🧊 ':'오늘 '}${x.age}일째 · ${dcEsc(stl)}${x.avg!=null?' ★'+x.avg.toFixed(1):''}</i></button>`;
   }).join('');
   const selNotes=e.sel?dcBeanNotes(e.sel).join(', '):'';
   const selBox=e.sel?`<div class="dc-sel"><div class="dc-sel-name">${e.sel.roast_id?bdLink(dcEsc(dcAlias(e.sel)),'r',e.sel.roast_id):e.sel.rb_id?bdLink(dcEsc(dcAlias(e.sel)),'rb',e.sel.rb_id):dcEsc(dcAlias(e.sel))}</div>${e.sel.roast_id||e.sel.rb_id?`<div class="dc-sel-full">${dcEsc(e.sel.bean)}</div>`:''}${selNotes?`<div class="dc-notes">🍑 ${dcEsc(selNotes)}</div>`:''}
@@ -456,9 +471,17 @@ function dcWaterChipsHtml(){
   const all=[...new Set([...DC_WATERS,...dcList().map(r=>r.brew&&r.brew.water).filter(Boolean),b.water].filter(Boolean))];
   return all.map(w=>`<button class="dc-chip${b.water===w?' on':''}" onclick="dcSetBrew('water','${q(w)}')">${dcEsc(w)}</button>`).join('')+`<button class="dc-chip add" onclick="dcAskBrew('water','물 이름 (예: 에비앙)')">+ 직접 추가</button>`;
 }
+function dcFilterChipsHtml(){
+  const b=_dc.brew,q=t=>dcEsc(t).replace(/'/g,"\\'");
+  const list=[...DC_FILTERS];if(b.filter&&!list.includes(b.filter))list.push(b.filter);   // 목록에 없는 값(예: 더가비의 하이플럭스)도 잃지 않게
+  return list.map(f=>`<button class="dc-chip${b.filter===f?' on':''}" onclick="dcSetBrew('filter','${q(f)}')">${dcEsc(f)}</button>`).join('');
+}
+function dcStepsText(p){   // 레시피 요약: 앞에 지금 고른 필터를 붙임 (필터 칩을 바꾸면 같이 바뀜)
+  const f=_dc.brew.filter;return (f?'필터 '+f+' · ':'')+p.steps;
+}
 function dcBrewSummaryHtml(){   // 지금 저장될 추출값 한 줄 요약 (지난번 값이 채워져 있으니 눈으로 확인)
   const b=_dc.brew,g=b.grinder?b.grinder+(b.clicks?' '+dcClickLabel(b.grinder,b.clicks):''):'';
-  const parts=[b.dripper,g,(b.coffee_g||b.water_g)?`${b.coffee_g||'?'}g → ${b.water_g||'?'}g`:'',b.dilute_g!==''&&b.dilute_g!=null?`가수 ${b.dilute_g}g`:'',dcTempLabel(b.temp),b.bloom?'불림 '+b.bloom:'',b.time?'⏱ '+b.time:''].filter(Boolean);
+  const parts=[b.dripper,b.filter?'필터 '+b.filter:'',g,(b.coffee_g||b.water_g)?`${b.coffee_g||'?'}g → ${b.water_g||'?'}g`:'',b.dilute_g!==''&&b.dilute_g!=null?`가수 ${b.dilute_g}g`:'',dcTempLabel(b.temp),b.bloom?'불림 '+b.bloom:'',b.time?'⏱ '+b.time:''].filter(Boolean);
   return parts.length?parts.map(t=>`<span>${dcEsc(t)}</span>`).join(''):'<i>추출 정보가 비어 있어요 — 아래 세부 수정에서 입력하세요</i>';
 }
 function dcRecipeCardHtml(){
@@ -466,7 +489,8 @@ function dcRecipeCardHtml(){
   return `<div class="dc-zone recipe"><div class="dc-zt">① 레시피 <span class="dc-opt">어떻게 내렸는지 먼저 확인 · 지난번 값이 채워져 있어요</span></div>
     <div class="dc-mini">💧 물</div><div class="dc-chips">${dcWaterChipsHtml()}</div>
     <div class="dc-mini">레시피 <span class="dc-opt">누르면 아래 값을 한 번에 채움 (물은 그대로)</span></div>${dcRecipeChipsHtml()}
-    ${preset&&preset.steps?`<div class="dc-steps-note">${dcEsc(preset.steps)}</div>`:''}
+    <div class="dc-mini">필터 <span class="dc-opt">고르면 아래 요약도 같이 바뀜 · 다시 누르면 해제</span></div><div class="dc-chips">${dcFilterChipsHtml()}</div>
+    ${preset&&preset.steps?`<div class="dc-steps-note">${dcEsc(dcStepsText(preset))}</div>`:''}
     <div class="dc-bsum">${dcBrewSummaryHtml()}</div>
     <button class="dc-more-btn" style="margin-top:8px" onclick="_dc.more=!_dc.more;dcRerender()">${e.more?'▴ 세부 접기':'▾ 세부 수정 (드리퍼 · 그라인더 · 온도 · 불림 · 시간)'}</button>
     ${e.more?dcMoreHtml():''}</div>`;
@@ -572,7 +596,7 @@ function dcTimeAdj(d){
 function dcApplyPreset(i){
   const p=DC_PRESETS[i];if(!p)return;
   if(_dc.brew.recipe===p.name){_dc.brew.recipe='';dcRerender();return;}
-  ['dripper','grinder','clicks','coffee_g','water_g','dilute_g','temp','bloom','time'].forEach(k=>{if(p[k]!=null)_dc.brew[k]=p[k];});
+  ['dripper','filter','grinder','clicks','coffee_g','water_g','dilute_g','temp','bloom','time'].forEach(k=>{if(p[k]!=null)_dc.brew[k]=p[k];});
   _dc.brew.recipe=p.name;dcRerender();
 }
 function dcSetRestOk(v){_dc.rest_ok=_dc.rest_ok===v?'':v;dcRerender();}   // 같은 걸 다시 누르면 해제 (비워 둬도 됨)
@@ -692,7 +716,7 @@ function dcRenderPick(){
     <div class="dc-pg-t">${g.rb?`<span class="rb-shop">${dcEsc(g.sub.replace('산 원두 · ','')||'구매')}</span> `:''}${g.lk?bdLink(dcEsc(g.title),g.lk[0],g.lk[1]):dcEsc(g.title)}<span>${dcEsc([g.rb?g.sub.replace('산 원두 · ',''):g.sub,g.w?`숙성 ${restText(g.w)}`:''].filter(Boolean).join(' · '))}</span>${g.notes?`<span class="dc-notes">🍑 ${dcEsc(g.notes)}</span>`:''}${(()=>{const r=g.cups&&g.cups[0];if(!r)return '';const bb=dcBrewBrief(r.brew),rs=(r.bean_info||{}).roast_date;
       return `<span class="dc-ev">최근 ${dcEsc(dcMD(r.date))}${rs?` (${dcEsc(dcMD(rs))} 로스팅분)`:''} · ${dcEsc(dcBrief(r))}</span>${bb?`<span class="dc-ev dim">☕ ${dcEsc(bb)}</span>`:''}`;})()}</div>
     <div class="dc-pg-items">${g.items.map(({c,i})=>{const s=c.snap,d=dcAgeOf(s,t),n=counts[dcBatchKey(s)]||0,lc=dcCupsFor(s,recsAll)[0];
-      return `<button class="dc-pb${c.drunk?' drunk':''}${c.held===false?' off':''}${s.frozen?' frz':''}" onclick="dcPickIdx(${i})"><b>${dcEsc((s.rb_id?dcMD(s.roast_date):dcBatchSuffix(s))||'날짜 없음')}${s.roast_id&&dcLossOfSnap(s)?' · '+dcLossHtml(dcLossOfSnap(s)):''}</b><span>${[d!=null?(s.frozen?'🧊 ':'오늘 ')+d+'일째':'',n?n+'잔':'',c.held===false?'정리됨':''].filter(Boolean).join(' · ')}</span>${lc?`<span class="dc-pb-ev">최근 ${dcEsc(dcBrief(lc,3))}</span>`:''}</button>`;}).join('')}</div></div>`;}).join('')
+      return `<button class="dc-pb${c.drunk?' drunk':''}${c.held===false?' off':''}${s.frozen?' frz':''}" onclick="dcPickIdx(${i})"><b>${(s.rb_id?dcEsc(dcMD(s.roast_date)):dcBatchSuffixHtml(s))||'날짜 없음'}</b><span>${[d!=null?(s.frozen?'🧊 ':'오늘 ')+d+'일째':'',n?n+'잔':'',c.held===false?'정리됨':''].filter(Boolean).join(' · ')}</span>${lc?`<span class="dc-pb-ev">최근 ${dcEsc(dcBrief(lc,3))}</span>`:''}</button>`;}).join('')}</div></div>`;}).join('')
     ||`<div class="dc-empty">맞는 원두가 없어요.${_dcPickAll?'':` 아래 체크로 ${DC_PICK_DAYS}일 지난 것도 볼 수 있어요.`}</div>`;
   window._dcPickList=list;
 }
@@ -754,10 +778,10 @@ function dcListHtml(){
   const list=_dcFilter?all.filter(r=>(r.bean_info||{}).bean===_dcFilter):all;
   return `<select class="sel dc-filter" onchange="_dcFilter=this.value;dcRerender()"><option value="">모든 원두 (${all.length})</option>${
     beans.map(b=>`<option value="${dcEsc(b)}"${b===_dcFilter?' selected':''}>${dcEsc(aliasOf[b]||b)}</option>`).join('')}</select>`+
-    list.map(r=>{const bi=r.bean_info||{},nt=dcBeanNotes(bi).join(', ');return `<div class="dc-row${cupEarly(r)?' early':''}"><div class="dc-row-bean">${bi.rb_id?bdLink(dcEsc(dcBatchTxt(bi)),'rb',bi.rb_id):!bi.roast_id?dcEsc(dcBatchTxt(bi)):(dcLiveRoast(bi)?bdLink(batchLabelHtml(dcLiveRoast(bi)),'r',bi.roast_id):dcEsc(dcBatchTxt(bi)))}${bi.rb_id?` <span class="rb-shop">${dcEsc(bi.roastery||'구매')}</span>`:''} ${earlyBadge(r)}</div>${nt?`<div class="dc-notes">🍑 ${dcEsc(nt)}</div>`:''}<div class="dc-row-sum">${dcEsc(dcSummary(r))}</div>
+    list.map(r=>{const bi=r.bean_info||{},nt=dcBeanNotes(bi).join(', ');return `<div class="dc-row${cupEarly(r)?' early':''}"><div class="dc-row-bean">${bi.rb_id?bdLink(dcEsc(dcBatchTxt(bi)),'rb',bi.rb_id):!bi.roast_id?dcEsc(dcBatchTxt(bi)):(dcLiveRoast(bi)?bdLink(dcBatchHtml(bi),'r',bi.roast_id):dcBatchHtml(bi))}${bi.rb_id?` <span class="rb-shop">${dcEsc(bi.roastery||'구매')}</span>`:''} ${earlyBadge(r)}</div>${nt?`<div class="dc-notes">🍑 ${dcEsc(nt)}</div>`:''}<div class="dc-row-sum">${dcEsc(dcSummary(r))}</div>
       ${r.memo?`<div class="dc-row-memo">“${dcEsc(r.memo)}”</div>`:''}
       ${r.memo_hot||r.memo_cool?`<div class="dc-row-memo">${r.memo_hot?'따뜻: '+dcEsc(r.memo_hot):''}${r.memo_hot&&r.memo_cool?' / ':''}${r.memo_cool?'식음: '+dcEsc(r.memo_cool):''}</div>`:''}
-      ${r.brew?`<div class="dc-row-brew">${dcEsc([r.brew.recipe,r.brew.dripper,r.brew.grinder?r.brew.grinder+(r.brew.clicks?' '+dcClickLabel(r.brew.grinder,r.brew.clicks):''):'',r.brew.coffee_g?r.brew.coffee_g+'g':'',r.brew.water_g?r.brew.water_g+'g':'',dcTempLabel(r.brew.temp),r.brew.bloom?'불림 '+r.brew.bloom:'',r.brew.dilute_g!=null&&r.brew.dilute_g!==''?'가수 '+r.brew.dilute_g+'g':'',r.brew.time,r.brew.water].filter(Boolean).join(' · '))}</div>`:''}
+      ${r.brew?`<div class="dc-row-brew">${dcEsc([r.brew.recipe,r.brew.dripper,r.brew.filter?'필터 '+r.brew.filter:'',r.brew.grinder?r.brew.grinder+(r.brew.clicks?' '+dcClickLabel(r.brew.grinder,r.brew.clicks):''):'',r.brew.coffee_g?r.brew.coffee_g+'g':'',r.brew.water_g?r.brew.water_g+'g':'',dcTempLabel(r.brew.temp),r.brew.bloom?'불림 '+r.brew.bloom:'',r.brew.dilute_g!=null&&r.brew.dilute_g!==''?'가수 '+r.brew.dilute_g+'g':'',r.brew.time,r.brew.water].filter(Boolean).join(' · '))}</div>`:''}
       <div class="dc-row-btns"><button class="btn2" onclick="dcEdit('${r.id}')">수정</button><button class="btnd" onclick="dcDelete('${r.id}')">삭제</button></div></div>`;}).join('');
 }
 function dcEdit(id){

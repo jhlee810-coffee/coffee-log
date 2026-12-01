@@ -1278,3 +1278,6 @@ html,body,button,.tb,.fc,.chip,.btn,.btn2,[onclick]{touch-action:manipulation;}
 .bd-svg{width:100%;height:auto;display:block;}
 .bd-gl{stroke:rgba(255,255,255,.1);stroke-width:1;}
 .bd-gt{fill:var(--muted);font-size:9px;}
+
+/* 배치 번호(봉투 찾기용)는 흐리게 */
+.bn{color:var(--muted,#999);font-weight:500;font-size:.92em;white-space:nowrap}
