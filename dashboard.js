@@ -159,7 +159,7 @@ function renderDash(){
   const frzList=Object.values(frzG).sort((a,b)=>(a.from||'').localeCompare(b.from||''));
   const frzHtml=frzList.length?`<div class="dash-sub">🧊 냉동 중 ${frzList.length}종 <span style="font-weight:400">· 누르면 바로 기록</span></div><div class="dash-chips">${frzList.map(g=>`<span style="cursor:pointer" onclick="${g.click}">${dashEsc(g.label)} · ${g.from===g.to?dashMD(g.from):dashMD(g.from)+'~'+dashMD(g.to)}분${g.n>1?' · '+g.n+'배치':''}${g.bags?' · '+(g.gs.size===1?[...g.gs][0]+'g':'')+'×'+g.bags:''}</span>`).join('')}</div>`:'';
   const LIM=typeof DC_REC_N==='number'?DC_REC_N:8,shown=_dashMore?rows:rows.slice(0,LIM);
-  const beanCard=`<div class="dash-card"><div class="dash-t">🫘 지금 마실 원두 <span>누르면 그 배치로 바로 기록 · 🧊 맛있게 마신 원두</span></div>
+  const beanCard=`<div class="dash-card" id="dashNow"><div class="dash-t">🫘 지금 마실 원두 <span>누르면 그 배치로 바로 기록 · 🧊 맛있게 마신 원두</span></div>
     <div class="dash-legend"><span style="color:#7ed6a5">● 최적기</span><span style="color:var(--amber)">● 최적기 전</span><span style="color:var(--muted2)">● 최적기 후</span><span style="color:#e8a05a">● 끝나감</span><span style="color:var(--coral)">● 지남</span></div>
     ${shown.map(r=>r.html).join('')||'<div class="dash-empty">최근 45일 안에 볶은 원두가 없어요</div>'}
     ${rows.length>LIM?`<button class="dash-btn ghost" onclick="_dashMore=!_dashMore;renderDash()">${_dashMore?'접기':`더 보기 (${rows.length-LIM}개)`}</button>`:''}${frzHtml}</div>`;
