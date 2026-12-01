@@ -151,6 +151,7 @@ function renderBrewing(){
 }
 
 function renderRecipes(){
+  {const el=document.getElementById('dcPresetRecipes');if(el)el.innerHTML=typeof dcPresetCardsHtml==='function'?dcPresetCardsHtml():'';}
   document.getElementById('officialRecipes').innerHTML=OFFICIAL_RECIPES.map(r=>`
     <div class="rc2 ${r.color}" onclick="toggleTimer('${r.id}')">
       <div class="rtype ${r.color}">${r.type}</div>

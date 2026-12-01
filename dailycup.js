@@ -477,6 +477,29 @@ function dcFilterChipsHtml(){
   return list.map(f=>`<button class="dc-chip${b.filter===f?' on':''}" onclick="dcSetBrew('filter','${q(f)}')">${dcEsc(f)}</button>`).join('');
 }
 /* 레시피 요약 (2026-12-01): 고정 문장이 아니라 지금 입력된 원두g·물g·불림·가수·시간·필터로 그때그때 만듦 → 숫자를 바꾸면 요약도 바뀜 */
+/* 기본 레시피(DC_PRESETS)는 고정값 — 브루잉 탭 '커피 한잔 기본 레시피'에 그대로 보이고, 커피 한잔에서 [기본값으로]로 불러올 수 있음 (2026-12-01) */
+const DC_KEY_LABEL={dripper:'드리퍼',filter:'필터',grinder:'그라인더',clicks:'분쇄도',coffee_g:'원두',water_g:'물',dilute_g:'가수',temp:'온도',bloom:'불림',time:'시간'};
+function dcFixedSteps(p){return (p.filter?'필터 '+p.filter+' · ':'')+p.steps;}   // 고정 문장 (숫자를 바꾸지 않은 원래 설명)
+function dcDefShow(k,v,p){   // 화면용 값
+  if(v===''||v==null)return '없음';
+  if(k==='clicks')return dcClickLabel(p&&p.grinder,v);
+  if(k==='coffee_g'||k==='water_g'||k==='dilute_g')return v+'g';
+  if(k==='temp')return dcTempLabel(v);
+  return String(v);
+}
+function dcDefaultDiffs(p,b){   // 지금 값 중 기본값과 다른 것들
+  return DC_RECIPE_KEYS.filter(k=>p[k]!=null&&String(b[k]==null?'':b[k])!==String(p[k])).map(k=>({k,now:dcDefShow(k,b[k],p),def:dcDefShow(k,p[k],p)}));
+}
+function dcLoadDefaults(){   // 기본값 그대로 다시 채움 (지난번 값이 아니라 고정 기본값, 물은 그대로)
+  const p=DC_PRESETS.find(x=>x.name===_dc.brew.recipe);if(!p)return;
+  DC_RECIPE_KEYS.forEach(k=>{if(p[k]!=null)_dc.brew[k]=p[k];else if(k==='filter')_dc.brew.filter='';});
+  dcRerender();
+}
+function dcPresetCardsHtml(){   // 브루잉 탭: 고정 기본 레시피 카드
+  return DC_PRESETS.map(p=>`<div class="rc2 cu dc-fixed"><div class="rtype cu">기본 · 고정</div><div class="rname2">${dcEsc(p.name)}</div>
+    <div class="rmeta">${[p.dripper,p.filter,p.grinder?p.grinder+(p.clicks?' '+dcClickLabel(p.grinder,p.clicks):''):'',p.coffee_g?p.coffee_g+'g':'',p.water_g?p.water_g+'g':'',p.dilute_g!=null&&p.dilute_g!==''?'가수 '+p.dilute_g+'g':'',dcTempLabel(p.temp),p.bloom?'불림 '+p.bloom:'',p.time?'⏱ '+p.time:''].filter(Boolean).map(x=>`<span>${dcEsc(x)}</span>`).join('')}</div>
+    <div class="rdesc">${dcEsc(dcFixedSteps(p))}</div></div>`).join('');
+}
 const dcN=v=>{v=+v;return isNaN(v)?0:+(v.toFixed(1));};
 function dcSecOf(t){t=String(t||'');let m;
   if(m=t.match(/(\d+):(\d+)/))return +m[1]*60+ +m[2];
@@ -519,7 +542,7 @@ function dcRecipeCardHtml(){
     <div class="dc-mini">💧 물</div><div class="dc-chips">${dcWaterChipsHtml()}</div>
     <div class="dc-mini">레시피 <span class="dc-opt">누르면 그 레시피로 마지막에 쓴 값이 채워져요 (처음이면 기본값 · 물은 그대로)</span></div>${dcRecipeChipsHtml()}
     <div class="dc-mini">필터 <span class="dc-opt">고르면 아래 요약도 같이 바뀜 · 다시 누르면 해제</span></div><div class="dc-chips">${dcFilterChipsHtml()}</div>
-    ${preset&&preset.steps?`<div class="dc-steps-note">${dcEsc(dcStepsText(preset))}</div>`:''}
+    ${preset&&preset.steps?`<div class="dc-steps-note">${dcEsc(dcStepsText(preset))}</div>${(()=>{const df=dcDefaultDiffs(preset,b);return df.length?`<div class="dc-defdiff">기본값과 다름: ${df.map(x=>dcEsc(`${DC_KEY_LABEL[x.k]} ${x.now} (기본 ${x.def})`)).join(' · ')}<button onclick="dcLoadDefaults()">↺ 기본값으로</button></div>`:'<div class="dc-defdiff ok">✓ 기본값 그대로</div>';})()}`:''}
     <div class="dc-bsum">${dcBrewSummaryHtml()}</div>
     <button class="dc-more-btn" style="margin-top:8px" onclick="_dc.more=!_dc.more;dcRerender()">${e.more?'▴ 세부 접기':'▾ 세부 수정 (드리퍼 · 그라인더 · 온도 · 불림 · 시간)'}</button>
     ${e.more?dcMoreHtml():''}</div>`;
