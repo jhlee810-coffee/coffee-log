@@ -39,6 +39,14 @@ function roastLevelName(r){return typeof roastZone==='function'?roastZone(r):((r
    끝은 28일 그대로, 수치 5.5 넘는 강배전만 0.5 올라갈 때마다 1일씩 당김(최대 6일)
    구매 원두: 시작 = 입력한 시작일(rest_min, 없으면 7) · 끝 = 입력한 끝(rest_max, 없으면 28) · 최적기 = 시작+5~7 (입력 없으면 12~14) */
 const REST_DEF={start:7,oMinWash:10,oMaxWash:12,oMax:14,end:28};
+/* 2026-12-01: 내가 로스팅한 에티오피아 워시드 중 아주 라이트·라이트(DTR 12 미만)는 기본 3주(21일 전후)가 최적기. 시작 14일 · 최적기 20~22일 · 끝 35일.
+   (케냐 워시드와 미디엄 이상은 위의 기본값 그대로. 생두에 직접 넣은 rest_min/max 와 내 평가 학습은 예전처럼 이 기본값 위에 얹힘) */
+const REST_ETH_LIGHT={start:14,optMin:20,optMax:22,end:35,label:'에티오피아 워시드 라이트 3주'};
+const REST_LIGHT_ZONES=['아주 라이트','라이트'];
+function restIsEthWash(x){
+  const o=(x.origin||'')+' '+(x.name||x.bean_name||''),p=(x.process||'')+' '+(x.name||x.bean_name||'');
+  return /에티오피아|ethiopia/i.test(o)&&/wash|워시드/i.test(p);
+}
 function restNorm(w){
   w.start=Math.max(2,Math.round(w.start));
   w.optMin=Math.max(w.start+2,Math.round(w.optMin));
@@ -213,6 +221,7 @@ function restForRoast(r){
   const x={name:r.bean_name,origin:bean.origin,process:bean.process};
   const lvC=roastLevelNum(r,'cross');
   let def=restDefaultOwn(x,lvC);
+  if(restIsEthWash(x)&&REST_LIGHT_ZONES.includes(roastLevelName(r)))def=restNorm({...REST_ETH_LIGHT,level:lvC});   // 에티 워시드 라이트 → 3주
   const mn=parseInt(bean.rest_min),mx=parseInt(bean.rest_max);   // 생두에 직접 넣은 값은 기본값 대신 (옛 방식: 최적기 구간)
   if(mn>0||mx>0){def=restNorm({start:Math.max(3,(mn>0?mn:def.optMin)-3),optMin:mn>0?mn:def.optMin,optMax:mx>0?mx:def.optMax,end:def.end,label:'직접 지정',own:true,level:lvC});}
   const beanKey=r.bean_id||('n:'+r.bean_name),lvS=roastLevelNum(r,'same');
