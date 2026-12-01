@@ -224,5 +224,19 @@ function batchLabelHtml(r){
 function timerPayload(){
   return {beans:(db.beans||[]).map(b=>({...b,_alias:beanAliasFull(b)})),
     roasts:(db.roasts||[]).map(r=>({...r,_zone:roastZone(r)})),
-    levels:typeof ROAST_LEVELS!=='undefined'?ROAST_LEVELS.map(l=>({min:l.min,label:l.label})):[]};
+    levels:typeof ROAST_LEVELS!=='undefined'?ROAST_LEVELS.map(l=>({min:l.min,label:l.label})):[],
+    ops:timerOps()};
+}
+
+/* 커피 한잔의 '로스팅 의견' → 타이머 시작 화면용 (배치 번호 대신 날짜·모드·손실. 의견만 보여 줌) */
+function timerOps(){
+  const out=[];
+  (db.dailycups||[]).forEach(c=>{
+    const op=c.roast_op,id=c.bean_info&&c.bean_info.roast_id;
+    if(!op||!id||!(op.dir||(op.why&&op.why.length)))return;
+    const r=(db.roasts||[]).find(x=>x.id===id);if(!r)return;
+    const L=alLoss(r);
+    out.push({bean_id:r.bean_id||'',bean_name:r.bean_name||'',cup:c.date||'',t:c.created_at||0,rdate:alMD(r.date),mode:r.mode||'',loss:L?L.v:'',dir:op.dir||'',lv:op.lv||'',why:(op.why||[]).slice(),less:c.rest_ok==='less'});
+  });
+  return out.sort((a,b)=>a.cup<b.cup?1:a.cup>b.cup?-1:b.t-a.t);
 }

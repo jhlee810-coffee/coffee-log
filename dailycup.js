@@ -7,15 +7,35 @@
 // 좋았던 점: 단맛·산미·향은 따로 고르므로 겹치는 것(향 또렷·꽃향·과일향·달다·상큼한 산미)은 뺌 (2026-11-06)
 const DC_GOOD_TAGS=['깔끔','부드러움','달다','뒷맛 길다','식어도 맛있음'];   // 질감·인상. '초콜릿·견과'는 향 종류 '고소'로 대체(옛 기록 값은 그대로 보임) 2026-11-14
 const DC_AROMA_LEVEL=['없음','스침','또렷','강함'];     // 향 세기 (하나만) — 기존 '향 남/안 남' 대체
-const DC_AROMA_TYPES=['과일','꽃','고소'];               // 향 종류 (여러 개)
+const DC_AROMA_TYPES=['시트러스','핵과','베리','꽃','단향(카라멜·바닐라)','고소','차','채소·허브'];   // 향 종류 (여러 개). 예전 기록의 '과일'은 지우지 않고 그대로 보존·표시 (2026-12-01)
+const DC_AROMA_WHERE=['원두(분쇄)','서버·잔','첫 모금','식은 뒤 코 안쪽'];   // 향 느낀 곳 (여러 개) → aroma_where
 const DC_ISSUES=['문제 없음','풋내','떫음','목마름','탄향·연기','발효취','향 약함'];   // 문제 (여러 개, '문제 없음'과는 함께 못 고름)
 const DC_ISSUE_OLD={'풋내':'풋내·곡물 냄새','탄향·연기':'탄맛·스모키','발효취':'발효취·술 냄새'};
 /* 옛 bad 태그 + 새 issues를 합쳐 힌트 규칙(DC_HINTS)이 둘 다 보게 함 */
 function dcBadAll(r){return [...(r.bad||[]),...(r.issues||[]).filter(x=>x!=='문제 없음').map(x=>DC_ISSUE_OLD[x]||x)];}
 function dcAromaTxt(r){const a=[r.aroma_level,...(r.aroma_types||[])].filter(Boolean);return a.length?'향 '+a.join('·'):'';}
-const DC_ACIDITY=['밝고 좋은 산미','부드럽고 좋은 산미','무거운 산미','신맛이 강해서 별로','산미 거의 없음'];   // 하나만
+const DC_ACIDITY=['밝고 좋은 산미','부드럽고 좋은 산미','무거운 산미','신맛이 강해서 별로','날카롭고 뾰족한 산미','산미 거의 없음'];   // 하나만
 const DC_AROMA=['향 안 남','향 남','좋은 향 또렷','★ 컵노트가 확 느껴짐'];                                  // 하나만
 const DC_AROMA_NOTES='★ 컵노트가 확 느껴짐';   // 이걸 고르면 원두 컵노트 칩이 뜸
+/* ═══ 2026-12-01 판별용 입력 (문제 세기 · 추출 느낌 · 로스팅 의견) ═══ */
+const DC_LV={light:'살짝',strong:'분명'};                              // 문제·추출 세기 → issue_level / extraction.lv
+const DC_EXTRACT=[{v:'under',l:'과소'},{v:'ok',l:'적당'},{v:'over',l:'과다'}];   // extraction.v
+const DC_ROP_DIR=[{v:'more',l:'더 볶기'},{v:'good',l:'지금이 좋음'},{v:'less',l:'덜 볶기'}];   // roast_op.dir
+const DC_ROP_LV={light:'살짝',strong:'많이'};                          // roast_op.lv
+const DC_ROP_WHY=['언더 의심','단맛 부족','향 부족','탄향'];            // roast_op.why (여러 개)
+/* 추천 별점 무게표 — 여기만 고치면 됨. 결과 = base + 아래 항목 합계를 1~5로 자름 (stars_auto 로 따로 저장, stars 는 내가 고른 값).
+   로스팅 의견은 점수에 넣지 않음. 고른 항목이 하나도 없으면 추천 없음. */
+const DC_STAR_W={
+  base:3,
+  sweetMid:3, sweetPer:0.5,                                           // 단맛: (단맛 − 3) × 0.5
+  aromaLevel:{'없음':-0.5,'스침':0,'또렷':0.3,'강함':0.5},
+  acidity:{'밝고 좋은 산미':0.3,'부드럽고 좋은 산미':0.3,'무거운 산미':-0.2,'신맛이 강해서 별로':-0.5,'날카롭고 뾰족한 산미':-0.3,'산미 거의 없음':-0.2},
+  goodEach:0.15, goodMax:0.5,                                         // 질감·인상 칩 하나당, 합계 상한
+  cool:{'더 좋아짐':0.3,'단맛 올라옴':0.2,'향 또렷해짐':0.2,'나빠짐':-0.4,'신맛 강해짐':-0.2,'비슷함':0},
+  issue:{light:-0.3,strong:-0.7},                                     // 문제 하나당
+  extract:{light:-0.2,strong:-0.5},                                   // 추출 과소·과다
+  min:1, max:5
+};
 const DC_COOL=['더 좋아짐','비슷함','나빠짐','단맛 올라옴','신맛 강해짐','향 또렷해짐'];                     // 식었을 때 (여러 개)
 const DC_BLOOM=['30초','45초','1분','1분 30초'];
 const DC_DILUTE=['0','10','20','30','40'];
@@ -204,6 +224,21 @@ function dcBeanNotes(sel){ // 고른 원두의 컵노트 (생두/원두 목록)
 }
 function dcBalLabel(v){if(v==='both')return DC_BALANCE_BOTH.l;const x=DC_BALANCE.find(b=>b.v===v);return x?x.l:'';}
 function dcStrLabel(v){const x=DC_STRENGTH.find(b=>b.v===v);return x?x.l:'';}
+/* 새 필드 짧게 보여 주기 (옛 기록엔 없어도 됨) */
+const dcIssLv=(r,i)=>{const l=(r.issue_level||{})[i];return l&&DC_LV[l]?`${i}(${DC_LV[l]})`:i;};
+function dcIssList(r){return (r.issues||[]).filter(x=>x!=='문제 없음').map(i=>dcIssLv(r,i));}   // ['떫음(살짝)','풋내']
+function dcExtLabel(x){if(!x||!x.v)return '';const o=DC_EXTRACT.find(a=>a.v===x.v);return o?o.l+(x.v!=='ok'&&x.lv&&DC_LV[x.lv]?'('+DC_LV[x.lv]+')':''):'';}
+function dcExtTxt(r){const x=r&&r.extraction&&r.extraction.v?r.extraction:null;if(!x)return '';const o=DC_EXTRACT.find(a=>a.v===x.v);return o?'추출 '+o.l+(x.v!=='ok'&&x.lv&&DC_LV[x.lv]?'·'+DC_LV[x.lv]:''):'';}   // "추출 과소·살짝"
+function dcWhereTxt(r){return r&&r.aroma_where&&r.aroma_where.length?'향 느낀 곳 '+r.aroma_where.join('·'):'';}
+function dcRopTxt(op){   // "로스팅 의견 더 볶기·살짝 · 단맛 부족"
+  if(!op||(!op.dir&&!(op.why&&op.why.length)))return '';
+  const d=DC_ROP_DIR.find(a=>a.v===op.dir);
+  return '로스팅 의견 '+[d?d.l+(op.dir!=='good'&&op.lv&&DC_ROP_LV[op.lv]?'·'+DC_ROP_LV[op.lv]:''):'',(op.why||[]).join(', ')].filter(Boolean).join(' · ');
+}
+function dcRopHtml(r){   // 디게싱 '덜 됨' 기록의 의견은 흐리게
+  const t=dcRopTxt(r&&r.roast_op);if(!t)return '';const less=r.rest_ok==='less';
+  return `<div class="dc-rop${less?' dim':''}">🔥 ${dcEsc(t)}${less?' (디게싱 덜 됨)':''}</div>`;
+}
 function dcSummary(r){
   const s=r.bean_info||{};
   const head=`${dcMD(r.date)} · ${dcName(s)}${r.degas_days!=null?` (${r.degas_days}일째에 마심)`:''}`;
@@ -212,12 +247,14 @@ function dcSummary(r){
   if(r.acidity)parts.push(r.acidity);
   if(r.aroma)parts.push(r.aroma.replace('★ ','')+(r.notes_felt&&r.notes_felt.length?`(${r.notes_felt.join(', ')})`:''));
   if(dcAromaTxt(r))parts.push(dcAromaTxt(r));
+  if(dcWhereTxt(r))parts.push(dcWhereTxt(r));
   if(r.balance)parts.push(dcBalLabel(r.balance));
   if(r.strength&&r.strength!=='ok')parts.push(dcStrLabel(r.strength));
   if(r.good&&r.good.length)parts.push(r.good.join(', '));
   if(r.bad&&r.bad.length)parts.push('아쉬움: '+r.bad.join(', '));
-  if(r.issues&&r.issues.length)parts.push('문제: '+r.issues.join(', '));
+  if(r.issues&&r.issues.length)parts.push('문제: '+(r.issues.map(i=>i==='문제 없음'?i:dcIssLv(r,i))).join(', '));
   if(r.cool&&r.cool.length)parts.push('식으면 '+r.cool.join(', '));
+  if(dcExtTxt(r))parts.push(dcExtTxt(r));
   return parts.join(' · ');
 }
 function dcSortedRecords(){
@@ -225,7 +262,7 @@ function dcSortedRecords(){
 }
 
 /* ── 최근에 마신 평가를 간단히 (원두 고르기 · 고른 원두 아래 · 홈에서 보여 줌) — 2026-11-12 ── */
-const DC_ACID_SHORT={'밝고 좋은 산미':'밝은 산미','부드럽고 좋은 산미':'부드러운 산미','무거운 산미':'무거운 산미','신맛이 강해서 별로':'신맛 강함','산미 거의 없음':'산미 없음'};
+const DC_ACID_SHORT={'날카롭고 뾰족한 산미':'날카로운 산미','밝고 좋은 산미':'밝은 산미','부드럽고 좋은 산미':'부드러운 산미','무거운 산미':'무거운 산미','신맛이 강해서 별로':'신맛 강함','산미 거의 없음':'산미 없음'};
 /* 한 줄 평가: ★4 · 단맛3 · 밝은 산미 · 딱 좋다 · ⚠ 떫음 (n개까지) */
 function dcBrief(r,n){
   if(!r)return '';
@@ -233,10 +270,12 @@ function dcBrief(r,n){
   if(r.sweet)p.push('단맛'+r.sweet);
   if(r.acidity)p.push(DC_ACID_SHORT[r.acidity]||r.acidity);
   if(dcAromaTxt(r))p.push(dcAromaTxt(r));
+  if(dcWhereTxt(r))p.push(dcWhereTxt(r));
   if(r.balance)p.push(dcBalLabel(r.balance));
   if(r.strength&&r.strength!=='ok')p.push(dcStrLabel(r.strength));
-  {const pr=[...(r.bad||[]),...(r.issues||[]).filter(x=>x!=='문제 없음')];if(pr.length)p.push('⚠ '+pr.slice(0,2).join(', '));}
+  {const pr=[...(r.bad||[]),...dcIssList(r)];if(pr.length)p.push('⚠ '+pr.slice(0,2).join(', '));}
   if(r.cool&&r.cool.length)p.push('식으면 '+r.cool.slice(0,2).join(', '));
+  if(dcExtTxt(r))p.push(dcExtTxt(r));
   return p.slice(0,n||p.length).join(' · ');
 }
 /* 그때 쓴 추출: 레시피 · 그라인더 클릭 · 온도 · 원두g→물g · 불림 */
@@ -261,7 +300,7 @@ function dcRecentHtml(sel,excludeId){
   return `<div class="dc-recent"><div class="dc-recent-t">최근 평가 <span>이 원두 ${all.length}잔 중 최근 ${Math.min(3,all.length)}잔</span></div>`+all.slice(0,3).map(r=>{
     const s=r.bean_info||{},other=dcBatchKey(s)!==key,memo=[r.memo_hot,r.memo_cool,r.memo].filter(Boolean)[0],bb=dcBrewBrief(r.brew);
     return `<div class="dc-rc"><div class="dc-rc-h">${dcEsc(dcMD(r.date))}${r.degas_days!=null?` · ${r.degas_days}일째에 마심`:''} ${earlyBadge(r)}${other&&s.roast_date?` · ${dcEsc(dcBatchSuffix(s))} 로스팅분`:''}</div>
-      <div class="dc-rc-b">${dcEsc(dcBrief(r))}</div>${memo?`<div class="dc-rc-m">“${dcEsc(memo)}”</div>`:''}
+      <div class="dc-rc-b">${dcEsc(dcBrief(r))}</div>${dcRopHtml(r)}${memo?`<div class="dc-rc-m">“${dcEsc(memo)}”</div>`:''}
       ${bb?`<div class="dc-rc-r"><span>☕ ${dcEsc(bb)}</span><button onclick="dcUseBrew('${r.id}')">이 추출값 쓰기</button></div>`:''}</div>`;}).join('')+`</div>`;
 }
 /* ── 이 배치(또는 이 생두 전체)로 마신 기록 전체 — 최신 → 과거, 상세 (2026-11-23) ── */
@@ -285,7 +324,7 @@ function dcHistCard(r,key){
   const tags=[...(r.good||[]),...(r.notes_felt||[])].join(', ');
   const memos=[['🔥',r.memo_hot],['🌡',r.memo_cool],['',r.memo]].filter(m=>m[1]).map(m=>`<div class="dc-rc-m">${m[0]} “${dcEsc(m[1])}”</div>`).join('');
   return `<div class="dc-hc${cupEarly(r)?' early':''}"><div class="dc-hc-h"><b>${dcEsc(dcMD(r.date))}</b>${deg!=null?` · <span style="color:${st?st.c:'inherit'}">${deg}일째에 마심${st&&st.l?' · '+dcEsc(st.l):''}</span>`:''} ${earlyBadge(r)} · <span class="dc-hc-s">${dcStars(r.stars)}</span>${other&&s.roast_date?`<span class="dc-hc-o">${dcEsc(dcBatchSuffix(s))} 로스팅분</span>`:''}</div>
-    ${brief?`<div class="dc-rc-b">${dcEsc(brief)}</div>`:''}${tags?`<div class="dc-rc-b dim">${dcEsc(tags)}</div>`:''}${memos}
+    ${brief?`<div class="dc-rc-b">${dcEsc(brief)}</div>`:''}${dcRopHtml(r)}${tags?`<div class="dc-rc-b dim">${dcEsc(tags)}</div>`:''}${memos}
     ${bf?`<div class="dc-hc-r">☕ ${dcEsc(bf)}</div>`:''}</div>`;
 }
 function dcHistRender(){
@@ -379,7 +418,8 @@ function dcDrippers(){ // 기본 목록 + 직접 추가했던 드리퍼
 function dcNew(){
   const lb=dcLastBrew();
   _dc={editId:null,date:today(),sel:null,stars:0,balance:'',strength:'',good:[],bad:[],
-       rest_ok:'',sweet:0,acidity:'',aroma:'',notes_felt:[],aroma_level:'',aroma_types:[],issues:[],cool:[],memo_hot:'',memo_cool:'',
+       rest_ok:'',sweet:0,acidity:'',aroma:'',notes_felt:[],aroma_level:'',aroma_types:[],aroma_where:[],issues:[],issue_level:{},cool:[],memo_hot:'',memo_cool:'',
+       extraction:{},roast_op:{dir:'',lv:'',why:[]},starsMan:false,
        brew:{recipe:lb.recipe||'',dripper:lb.dripper||'',filter:lb.filter||'',grinder:lb.grinder||'',clicks:lb.clicks||'',
              coffee_g:lb.coffee_g||'',water_g:lb.water_g||'',temp:lb.temp||DC_TEMP_DEFAULT,time:lb.time||'',
              bloom:lb.bloom||'',dilute_g:lb.dilute_g||'',water:lb.water||DC_WATERS[0]},
@@ -413,6 +453,10 @@ function dcCloseHint(key,stamp){
   c[key]=stamp;localStorage.setItem(DC_HINT_CLOSED_KEY,JSON.stringify(c));dcRerender();
 }
 
+function dcLastExtHtml(sel,excl){   // 같은 원두로 추출 느낌을 적은 가장 최근 기록 한 줄 (가이드 문구는 넣지 않음)
+  const r=dcCupsOfBean(sel).find(x=>x.id!==excl&&x.extraction&&x.extraction.v);
+  return r?`<div class="dc-lastext">지난번 추출: ${dcEsc(dcExtLabel(r.extraction))} · ${dcEsc(dcMD(r.date))}</div>`:'';
+}
 function dcEntryHtml(){
   const e=_dc;
   const deg=e.sel?dcAgeOf(e.sel,e.date):null;
@@ -429,7 +473,7 @@ function dcEntryHtml(){
   const selNotes=e.sel?dcBeanNotes(e.sel).join(', '):'';
   const selBox=e.sel?`<div class="dc-sel"><div class="dc-sel-name">${e.sel.roast_id?bdLink(dcEsc(dcAlias(e.sel)),'r',e.sel.roast_id):e.sel.rb_id?bdLink(dcEsc(dcAlias(e.sel)),'rb',e.sel.rb_id):dcEsc(dcAlias(e.sel))}</div>${e.sel.roast_id||e.sel.rb_id?`<div class="dc-sel-full">${dcEsc(e.sel.bean)}</div>`:''}${selNotes?`<div class="dc-notes">🍑 ${dcEsc(selNotes)}</div>`:''}
       <div class="dc-sel-meta">${dcSelMetaHtml(e.sel)}</div>
-      <div class="dc-sel-deg" id="dcDegText">${dcDegHtml(e.sel,deg,e.date)}</div>
+      <div class="dc-sel-deg" id="dcDegText">${dcDegHtml(e.sel,deg,e.date)}</div>${dcLastExtHtml(e.sel,e.editId)}
       <div class="dc-restok"><span>디게싱</span><button class="${e.rest_ok==='ok'?'on':''}" onclick="dcSetRestOk('ok')">충분</button><button class="${e.rest_ok==='less'?'on less':''}" onclick="dcSetRestOk('less')">덜 됨</button></div>${dcRecentHtml(e.sel,e.editId)}${dcCupsFor(e.sel).length?`<button class="dc-histbtn" onclick="dcHistSel()">📜 이 배치 마신 기록 전체 (${dcCupsFor(e.sel).length}잔)</button>`:''}</div>`:'';
   const stars=[1,2,3,4,5].map(n=>`<button class="dc-star${e.stars>=n?' on':''}" onclick="dcSetStars(${n})" aria-label="별 ${n}개">★</button>`).join('');
   return `<div class="sh"><div class="stl">${e.editId?'기록 수정':'오늘의 한 잔'}</div>${e.editId?'<button class="btn2" onclick="dcCancelEdit()">수정 취소</button>':''}</div>
@@ -547,28 +591,49 @@ function dcRecipeCardHtml(){
     <button class="dc-more-btn" style="margin-top:8px" onclick="_dc.more=!_dc.more;dcRerender()">${e.more?'▴ 세부 접기':'▾ 세부 수정 (드리퍼 · 그라인더 · 온도 · 불림 · 시간)'}</button>
     ${e.more?dcMoreHtml():''}</div>`;
 }
-/* ── 점수 · 특징(따뜻할 때 + 식었을 때) · 문제 · 한 줄 평가 — 전부 같은 색 (2026-11-17) ── */
+/* ── 입력 순서 (2026-12-01): 특징 → 문제 → 추출 느낌 → 로스팅 의견(내가 볶은 원두만) → 한 줄 평가 → 맨 아래 단맛·별점(추천 별점이 미리 채워짐) ── */
 function dcZonesHtml(){
   const e=_dc;
   const q=t=>dcEsc(t).replace(/'/g,"\\'");
   const ch=(on,l,fn)=>`<button class="dc-chip dz${on?' on':''}" onclick="${fn}">${dcEsc(l)}</button>`;
-  const stars=[1,2,3,4,5].map(n=>`<button class="dc-star${e.stars>=n?' on':''}" onclick="dcSetStars(${n})" aria-label="별 ${n}개">★</button>`).join('');
+  const seg=(cur,fn,opts)=>`<span class="dc-lvs">${opts.map(([v,l])=>`<button class="${cur===v?'on':''}" onclick="${typeof fn==='function'?fn(v):fn+"('"+v+"')"}">${l}</button>`).join('')}</span>`;
+  const eff=dcEffStars(e),auto=dcAutoStars(e);
+  const stars=[1,2,3,4,5].map(n=>`<button class="dc-star${eff>=n?' on':''}" onclick="dcSetStars(${n})" aria-label="별 ${n}개">★</button>`).join('');
   const sweet=[1,2,3,4,5].map(n=>`<button class="dc-seg${e.sweet===n?' on':''}" onclick="dcSetNum('sweet',${n})">${n}</button>`).join('');
   const lvl=DC_AROMA_LEVEL.map(v=>ch(e.aroma_level===v,v,`dcSet('aroma_level','${q(v)}')`)).join('');
-  const typ=DC_AROMA_TYPES.map(v=>ch(e.aroma_types.includes(v),v,`dcToggle('aroma_types','${q(v)}')`)).join('');
+  const where=DC_AROMA_WHERE.map(v=>ch(e.aroma_where.includes(v),v,`dcToggle('aroma_where','${q(v)}')`)).join('');
+  const typ=[...new Set([...DC_AROMA_TYPES,...e.aroma_types])].map(v=>ch(e.aroma_types.includes(v),v,`dcToggle('aroma_types','${q(v)}')`)).join('');   // 예전 '과일' 등은 고른 채로 그대로 보임
   const aci=DC_ACIDITY.map(v=>ch(e.acidity===v,v,`dcSet('acidity','${q(v)}')`)).join('');
   const good=[...new Set([...DC_GOOD_TAGS,...e.good])].map(v=>ch(e.good.includes(v),v,`dcToggle('good','${q(v)}')`)).join('');
-  const iss=DC_ISSUES.map(v=>ch(e.issues.includes(v),v,`dcIssue('${q(v)}')`)).join('');
+  const lvOpts=[['light','살짝'],['strong','분명']];
+  const iss=DC_ISSUES.map(v=>{
+    const on=e.issues.includes(v),c=ch(on,v,`dcIssue('${q(v)}')`);
+    return on&&v!=='문제 없음'?`<span class="dc-ichip">${c}${seg((e.issue_level||{})[v],x=>`dcIssueLv('${q(v)}','${x}')`,lvOpts)}</span>`:c;
+  }).join('');
   const cool=DC_COOL.map(v=>ch(e.cool.includes(v),v,`dcToggle('cool','${q(v)}')`)).join('');
   const bal=DC_BALANCE.map(x=>`<button class="dc-bal${e.balance===x.v?' on':''}" onclick="dcSet('balance','${x.v}')">${x.l}</button>`).join('');
   const str=DC_STRENGTH.map(x=>`<button class="dc-seg${e.strength===x.v?' on':''}" onclick="dcSet('strength','${x.v}')">${x.l}</button>`).join('');
+  const ext=DC_EXTRACT.map(x=>ch(e.extraction.v===x.v,x.l,`dcSetExt('${x.v}')`)).join('');
+  const extLv=e.extraction.v&&e.extraction.v!=='ok'?`<div class="dc-lvrow">세기 ${seg(e.extraction.lv,'dcSetExtLv',lvOpts)}</div>`:'';
   const old=[e.aroma?'예전 향 표기 '+e.aroma.replace('★ ','')+(e.notes_felt.length?`(${e.notes_felt.join(', ')})`:''):'',e.bad.length?'아쉬움 '+e.bad.join(', '):''].filter(Boolean).join(' · ');
-  return `<div class="dc-zone score"><div class="dc-zt">② 점수</div>
-      <div class="dc-mini">만족도 <span class="dc-req">필수</span></div><div class="dc-stars">${stars}</div>
-      <div class="dc-mini">단맛</div><div class="dc-segs dc-segs5">${sweet}</div></div>
-    <div class="dc-zone feat"><div class="dc-zt">③ 특징 <span class="dc-opt">좋고 나쁨 없이 느낌 그대로</span></div>
+  // 로스팅 의견: 내가 볶은 원두(roast_id)일 때만 — 모드·DTR·손실은 입력받지 않고 로스팅 기록 값을 보여 주기만 함
+  const own=!!(e.sel&&e.sel.roast_id),ro=e.roast_op;
+  let ropZone='';
+  if(own){
+    const bi=dcBatchBits(e.sel),info=[bi.date?bi.date+' 로스팅':'',bi.md?'모드 '+bi.md:'',bi.L?dcLossTxt(bi.L):''].filter(Boolean).join(' · ');
+    ropZone=`<div class="dc-zone ropz"><div class="dc-zt">@@N4@@ 로스팅 의견 <span class="dc-opt">이 배치를 다음엔 어떻게?</span></div>
+      <div class="dc-ropinfo">${dcEsc(info)}</div>
+      <div class="dc-mini">방향 <span class="dc-opt">하나만</span></div><div class="dc-chips">${DC_ROP_DIR.map(x=>ch(ro.dir===x.v,x.l,`dcSetRop('${x.v}')`)).join('')}</div>
+      ${ro.dir&&ro.dir!=='good'?`<div class="dc-lvrow">세기 ${seg(ro.lv,'dcSetRopLv',[['light','살짝'],['strong','많이']])}</div>`:''}
+      <div class="dc-mini">이유 <span class="dc-opt">여러 개 · 선택</span></div><div class="dc-chips">${DC_ROP_WHY.map(v=>ch(ro.why.includes(v),v,`dcRopWhy('${q(v)}')`)).join('')}</div>
+      ${e.rest_ok==='less'?'<div class="dc-legacy">디게싱을 ‘덜 됨’으로 체크해서, 이 의견은 저장은 되지만 기록·타이머에서 흐리게 보여요.</div>':''}</div>`;
+  }
+  const NUM='①②③④⑤⑥⑦⑧⑨';let ni=1;const nz=()=>NUM[ni++];
+  const nF=nz(),nP=nz(),nE=nz(),nR=own?nz():'',nM=nz(),nS=nz();
+  const featZone=`<div class="dc-zone feat"><div class="dc-zt">${nF} 특징 <span class="dc-opt">좋고 나쁨 없이 느낌 그대로</span></div>
       <div class="dc-sub2 first">🔥 따뜻할 때</div>
       <div class="dc-mini">향 세기 <span class="dc-opt">하나만</span></div><div class="dc-chips">${lvl}</div>
+      <div class="dc-mini">향 느낀 곳 <span class="dc-opt">여러 개</span></div><div class="dc-chips">${where}</div>
       <div class="dc-mini">향 종류 <span class="dc-opt">여러 개</span></div><div class="dc-chips">${typ}</div>
       <div class="dc-mini">산미 <span class="dc-opt">하나만</span></div><div class="dc-chips">${aci}</div>
       <div class="dc-mini">질감·인상 <span class="dc-opt">여러 개</span></div><div class="dc-chips">${good}</div>
@@ -579,11 +644,19 @@ function dcZonesHtml(){
       <input class="inp" style="margin-top:10px" placeholder="따뜻할 때 메모 (짧게)" value="${dcEsc(e.memo_hot)}" oninput="_dc.memo_hot=this.value">
       <div class="dc-sub2">🌡 식었을 때</div>
       <div class="dc-mini" style="margin-top:6px">식으면 어땠나요? <span class="dc-opt">여러 개</span></div><div class="dc-chips">${cool}</div>
-      <input class="inp" style="margin-top:10px" placeholder="식었을 때 메모 (짧게)" value="${dcEsc(e.memo_cool)}" oninput="_dc.memo_cool=this.value"></div>
-    <div class="dc-zone prob"><div class="dc-zt">④ 문제 <span class="dc-opt">로스팅 고칠 때 보는 정보 · 여러 개</span></div>
-      <div class="dc-chips">${iss}</div></div>
-    <div class="dc-zone memo"><div class="dc-zt">⑤ 한 줄 평가</div>
+      <input class="inp" style="margin-top:10px" placeholder="식었을 때 메모 (짧게)" value="${dcEsc(e.memo_cool)}" oninput="_dc.memo_cool=this.value"></div>`;
+  const probZone=`<div class="dc-zone prob"><div class="dc-zt">${nP} 문제 <span class="dc-opt">로스팅 고칠 때 보는 정보 · 여러 개 · 고르면 세기(기본 살짝)</span></div>
+      <div class="dc-chips">${iss}</div></div>`;
+  const extZone=`<div class="dc-zone extz"><div class="dc-zt">${nE} 추출 느낌 <span class="dc-opt">하나만 · 위 ‘맛 균형 · 농도’는 판단 근거</span></div>
+      <div class="dc-chips">${ext}</div>${extLv}</div>`;
+  const memoZone=`<div class="dc-zone memo"><div class="dc-zt">${nM} 한 줄 평가</div>
       <input class="inp" placeholder="예: 식으니 단맛이 올라옴" value="${dcEsc(e.memo)}" oninput="_dc.memo=this.value"></div>`;
+  const scoreZone=`<div class="dc-zone score"><div class="dc-zt">${nS} 점수 <span class="dc-opt">마지막에 — 위에서 고른 걸로 추천 별점이 미리 채워져요</span></div>
+      <div class="dc-mini">단맛</div><div class="dc-segs dc-segs5">${sweet}</div>
+      <div class="dc-mini">만족도 <span class="dc-req">필수</span></div>
+      <div class="dc-autostar${auto==null?' dim':''}">${auto==null?'고른 항목이 없어 추천 별점이 없어요':`추천 ★${auto.toFixed(1)} (자동)${e.starsMan?' · 내가 누른 별점이 우선':''}`}</div>
+      <div class="dc-stars">${stars}</div></div>`;
+  return featZone+probZone+extZone+ropZone.replace('@@N4@@',nR)+memoZone+scoreZone;
 }
 /* 세부 수정 (드리퍼 · 그라인더 · g · 온도 · 불림 · 가수 · 총 추출 시간) */
 function dcMoreHtml(){
@@ -658,14 +731,32 @@ function dcApplyPreset(i){
   _dc.brew.recipe=p.name;dcRerender();
 }
 function dcSetRestOk(v){_dc.rest_ok=_dc.rest_ok===v?'':v;dcRerender();}   // 같은 걸 다시 누르면 해제 (비워 둬도 됨)
-function dcSetStars(n){_dc.stars=_dc.stars===n?0:n;dcRerender();}
+function dcAutoStars(e){   // 추천 별점(소수) — 고른 항목이 없으면 null
+  const W=DC_STAR_W;let any=false,v=W.base;
+  if(e.sweet){any=true;v+=(e.sweet-W.sweetMid)*W.sweetPer;}
+  if(e.aroma_level&&W.aromaLevel[e.aroma_level]!=null){any=true;v+=W.aromaLevel[e.aroma_level];}
+  if(e.acidity&&W.acidity[e.acidity]!=null){any=true;v+=W.acidity[e.acidity];}
+  if((e.good||[]).length){any=true;v+=Math.min(W.goodMax,e.good.length*W.goodEach);}
+  (e.cool||[]).forEach(c=>{if(W.cool[c]!=null){any=true;v+=W.cool[c];}});
+  (e.issues||[]).forEach(i=>{any=true;if(i!=='문제 없음')v+=W.issue[(e.issue_level||{})[i]||'light'];});
+  if(e.extraction&&e.extraction.v){any=true;if(e.extraction.v!=='ok')v+=W.extract[e.extraction.lv||'light'];}
+  return any?Math.max(W.min,Math.min(W.max,v)):null;
+}
+function dcEffStars(e){if(e.starsMan&&e.stars)return e.stars;const a=dcAutoStars(e);return a==null?0:Math.round(a);}   // 내가 누른 별점이 우선, 없으면 추천(반올림)
+function dcSetStars(n){if(_dc.starsMan&&_dc.stars===n){_dc.starsMan=false;_dc.stars=0;}else{_dc.stars=n;_dc.starsMan=true;}dcRerender();}   // 같은 별 다시 누르면 추천으로 돌아감
 function dcSet(k,v){_dc[k]=_dc[k]===v?'':v;if(k==='aroma'&&_dc.aroma!==DC_AROMA_NOTES)_dc.notes_felt=[];dcRerender();}   // 같은 걸 다시 누르면 해제 (맛 균형 막대/둘 다는 한 칸이라 하나만 선택됨)
-function dcIssue(v){   // '문제 없음'을 누르면 나머지 해제, 다른 문제를 누르면 '문제 없음' 해제
+function dcIssue(v){   // '문제 없음'을 누르면 나머지 해제, 다른 문제를 누르면 '문제 없음' 해제. 문제를 새로 고르면 세기는 '살짝'
   const a=_dc.issues,N='문제 없음';
-  if(v===N){_dc.issues=a.includes(N)?[]:[N];}
-  else{const b=a.filter(x=>x!==N),i=b.indexOf(v);if(i>=0)b.splice(i,1);else b.push(v);_dc.issues=b;}
+  if(v===N){_dc.issues=a.includes(N)?[]:[N];_dc.issue_level={};}
+  else{const b=a.filter(x=>x!==N),i=b.indexOf(v);if(i>=0){b.splice(i,1);delete _dc.issue_level[v];}else{b.push(v);_dc.issue_level[v]='light';}_dc.issues=b;}
   dcRerender();
 }
+function dcIssueLv(v,lv){_dc.issue_level[v]=lv;dcRerender();}
+function dcSetExt(v){const x=_dc.extraction;_dc.extraction=x.v===v?{}:(v==='ok'?{v}:{v,lv:'light'});dcRerender();}   // 같은 걸 다시 누르면 해제
+function dcSetExtLv(lv){if(_dc.extraction.v&&_dc.extraction.v!=='ok'){_dc.extraction.lv=lv;dcRerender();}}
+function dcSetRop(v){const o=_dc.roast_op;if(o.dir===v){o.dir='';o.lv='';}else{o.dir=v;o.lv=v==='good'?'':'light';}dcRerender();}
+function dcSetRopLv(lv){if(_dc.roast_op.dir&&_dc.roast_op.dir!=='good'){_dc.roast_op.lv=lv;dcRerender();}}
+function dcRopWhy(v){const a=_dc.roast_op.why,i=a.indexOf(v);if(i>=0)a.splice(i,1);else a.push(v);dcRerender();}
 function dcToggle(k,v){const a=_dc[k],i=a.indexOf(v);if(i>=0)a.splice(i,1);else a.push(v);dcRerender();}
 function dcSetBrew(k,v){_dc.brew[k]=_dc.brew[k]===v?'':v;dcRerender();}
 function dcSetRecipe(i){
@@ -799,7 +890,8 @@ function dcClean(o){ // 빈 값은 저장 안 함 (동기화 용량 절약)
 function dcSave(){
   const e=_dc;
   if(!e.sel){alert('원두를 골라 주세요.');return;}
-  if(!e.stars){alert('만족도(별)를 눌러 주세요.');return;}
+  const effStars=dcEffStars(e);
+  if(!effStars){alert('만족도(별)를 눌러 주세요. (위 항목을 고르면 추천 별점이 채워져요)');return;}
   const list=dcList(),selSnap=e.sel;
   const old=e.editId?list.find(x=>x.id===e.editId):null;
   const rec=dcClean({
@@ -807,7 +899,10 @@ function dcSave(){
     date:e.date,
     bean_info:{roast_id:e.sel.roast_id,bean_id:e.sel.bean_id,rb_id:e.sel.rb_id,roastery:e.sel.roastery,decaf:e.sel.decaf||'',bean:e.sel.bean,roast_date:e.sel.roast_date,mode:e.sel.mode,dtr:e.sel.dtr,loss:e.sel.loss,batch_no:e.sel.batch_no,manual:e.sel.manual||'',frozen:e.sel.frozen||''},
     degas_days:dcDays(e.date,e.sel.roast_date),rest_ok:e.rest_ok||'',
-    stars:e.stars,sweet:e.sweet||'',acidity:e.acidity,aroma:e.aroma,notes_felt:e.notes_felt.slice(),aroma_level:e.aroma_level,aroma_types:e.aroma_types.slice(),issues:e.issues.slice(),
+    stars:effStars,stars_auto:(()=>{const a=dcAutoStars(e);return a==null?'':+a.toFixed(1);})(),sweet:e.sweet||'',acidity:e.acidity,aroma:e.aroma,notes_felt:e.notes_felt.slice(),aroma_level:e.aroma_level,aroma_types:e.aroma_types.slice(),aroma_where:e.aroma_where.slice(),issues:e.issues.slice(),
+    issue_level:Object.fromEntries(Object.entries(e.issue_level||{}).filter(([k])=>e.issues.includes(k)&&k!=='문제 없음')),
+    extraction:e.extraction&&e.extraction.v?{...e.extraction}:'',
+    roast_op:e.sel.roast_id&&(e.roast_op.dir||e.roast_op.why.length)?{dir:e.roast_op.dir,lv:e.roast_op.lv,why:e.roast_op.why.slice()}:'',
     balance:e.balance,strength:e.strength,good:e.good.slice(),bad:e.bad.slice(),
     cool:e.cool.slice(),memo_hot:(e.memo_hot||'').trim(),memo_cool:(e.memo_cool||'').trim(),
     brew:{...e.brew},memo:(e.memo||'').trim(),
@@ -838,7 +933,7 @@ function dcListHtml(){
   const list=_dcFilter?all.filter(r=>(r.bean_info||{}).bean===_dcFilter):all;
   return `<select class="sel dc-filter" onchange="_dcFilter=this.value;dcRerender()"><option value="">모든 원두 (${all.length})</option>${
     beans.map(b=>`<option value="${dcEsc(b)}"${b===_dcFilter?' selected':''}>${dcEsc(aliasOf[b]||b)}</option>`).join('')}</select>`+
-    list.map(r=>{const bi=r.bean_info||{},nt=dcBeanNotes(bi).join(', ');return `<div class="dc-row${cupEarly(r)?' early':''}"><div class="dc-row-bean">${bi.rb_id?bdLink(dcEsc(dcBatchTxt(bi)),'rb',bi.rb_id):!bi.roast_id?dcEsc(dcBatchTxt(bi)):(dcLiveRoast(bi)?bdLink(dcBatchHtml(bi),'r',bi.roast_id):dcBatchHtml(bi))}${bi.rb_id?` <span class="rb-shop">${dcEsc(bi.roastery||'구매')}</span>`:''} ${earlyBadge(r)}</div>${nt?`<div class="dc-notes">🍑 ${dcEsc(nt)}</div>`:''}<div class="dc-row-sum">${dcEsc(dcSummary(r))}</div>
+    list.map(r=>{const bi=r.bean_info||{},nt=dcBeanNotes(bi).join(', ');return `<div class="dc-row${cupEarly(r)?' early':''}"><div class="dc-row-bean">${bi.rb_id?bdLink(dcEsc(dcBatchTxt(bi)),'rb',bi.rb_id):!bi.roast_id?dcEsc(dcBatchTxt(bi)):(dcLiveRoast(bi)?bdLink(dcBatchHtml(bi),'r',bi.roast_id):dcBatchHtml(bi))}${bi.rb_id?` <span class="rb-shop">${dcEsc(bi.roastery||'구매')}</span>`:''} ${earlyBadge(r)}</div>${nt?`<div class="dc-notes">🍑 ${dcEsc(nt)}</div>`:''}<div class="dc-row-sum">${dcEsc(dcSummary(r))}</div>${dcRopHtml(r)}
       ${r.memo?`<div class="dc-row-memo">“${dcEsc(r.memo)}”</div>`:''}
       ${r.memo_hot||r.memo_cool?`<div class="dc-row-memo">${r.memo_hot?'따뜻: '+dcEsc(r.memo_hot):''}${r.memo_hot&&r.memo_cool?' / ':''}${r.memo_cool?'식음: '+dcEsc(r.memo_cool):''}</div>`:''}
       ${r.brew?`<div class="dc-row-brew">${dcEsc([r.brew.recipe,r.brew.dripper,r.brew.filter?'필터 '+r.brew.filter:'',r.brew.grinder?r.brew.grinder+(r.brew.clicks?' '+dcClickLabel(r.brew.grinder,r.brew.clicks):''):'',r.brew.coffee_g?r.brew.coffee_g+'g':'',r.brew.water_g?r.brew.water_g+'g':'',dcTempLabel(r.brew.temp),r.brew.bloom?'불림 '+r.brew.bloom:'',r.brew.dilute_g!=null&&r.brew.dilute_g!==''?'가수 '+r.brew.dilute_g+'g':'',r.brew.time,r.brew.water].filter(Boolean).join(' · '))}</div>`:''}
@@ -851,7 +946,8 @@ function dcEdit(id){
   const liveRb=s.rb_id&&typeof rbList==='function'?rbList().find(x=>x.id===s.rb_id):null;
   _dc={editId:r.id,rest_ok:r.rest_ok||'',date:r.date,sel:live?dcSnapFromRoast(live):liveRb?rbSnap(liveRb):{...s},stars:r.stars||0,balance:r.balance||'',strength:r.strength||'',
        good:(r.good||[]).slice(),bad:(r.bad||[]).slice(),
-       sweet:+r.sweet||0,acidity:r.acidity||'',aroma:r.aroma||'',notes_felt:(r.notes_felt||[]).slice(),aroma_level:r.aroma_level||'',aroma_types:(r.aroma_types||[]).slice(),issues:(r.issues||[]).slice(),cool:(r.cool||[]).slice(),memo_hot:r.memo_hot||'',memo_cool:r.memo_cool||'',
+       sweet:+r.sweet||0,acidity:r.acidity||'',aroma:r.aroma||'',notes_felt:(r.notes_felt||[]).slice(),aroma_level:r.aroma_level||'',aroma_types:(r.aroma_types||[]).slice(),aroma_where:(r.aroma_where||[]).slice(),issues:(r.issues||[]).slice(),issue_level:{...(r.issue_level||{})},cool:(r.cool||[]).slice(),memo_hot:r.memo_hot||'',memo_cool:r.memo_cool||'',
+       extraction:{...(r.extraction||{})},roast_op:{dir:'',lv:'',why:[],...(r.roast_op||{}),why:((r.roast_op||{}).why||[]).slice()},starsMan:!!r.stars,   // 수정할 땐 저장돼 있던 별점이 최종값
        brew:{recipe:'',dripper:'',grinder:'',clicks:'',coffee_g:'',water_g:'',temp:'',time:'',bloom:'',dilute_g:'',water:'',...(r.brew||{})},memo:r.memo||'',more:true};
   renderDailyCup();window.scrollTo(0,0);
 }

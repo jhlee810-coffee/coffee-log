@@ -148,7 +148,7 @@ body { font-family:-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-seri
 <div id="modal-area"></div>
 
 <script>
-let beansList=[],roastsList=[],beanNotes={},levelsList=[];   // beanNotes: 생두 이름 → {status,direction} (앱의 생두 노트)
+let beansList=[],roastsList=[],beanNotes={},levelsList=[],opsList=[];   // beanNotes: 생두 이름 → {status,direction} (앱의 생두 노트)
 if(window.parent!==window)document.documentElement.classList.add('embedded');  // 커피 로그 안에서는 머리 여백 줄임
 
 /* ── 지난 1팝 기록 (2026-11-04) ──
@@ -362,6 +362,7 @@ window.addEventListener('message',function(e){
   if(e.data.roasts&&e.data.roasts.length!==roastsList.length)_ejKey='';
   if(e.data.roasts)roastsList=e.data.roasts;
   if(e.data.levels)levelsList=e.data.levels;
+  if(e.data.ops)opsList=e.data.ops;
   if(e.data.tastes)roastTastes=e.data.tastes;
   if(e.data.notes)beanNotes=e.data.notes;
   _popRows=null;  // 생두/로스팅 목록이 바뀌면 1팝 통계 다시 계산
@@ -512,6 +513,19 @@ function selBean(){return (S.beanId&&beansList.find(x=>x.id===S.beanId))||beansL
 function aliasOf(b){return b?(b._alias||b.name):'';}
 function zoneOfDtr(d){d=+d;if(!(d>0))return '';let z='';levelsList.forEach(l=>{if(d>=l.min)z=l.label;});return z;}
 function nextBatchNo(date){return roastsList.filter(r=>r.date===date).reduce((m,r)=>Math.max(m,+r.batch_no||0),0)+1;}
+/* 시작 화면: 고른 생두의 최근 로스팅 의견 (커피 한잔에서 남긴 것) 최대 5개 — 의견만 보여 줌, 시간 추천·자동 계산 없음 */
+function roastOpsHtml(){
+  const b=selBean();if(!b)return '';
+  const ls=opsList.filter(o=>b.id?o.bean_id===b.id:o.bean_name===b.name).slice(0,5);if(!ls.length)return '';
+  const esc=x=>String(x).replace(/[&<>]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[m]));
+  const DIR={more:'더 볶기',less:'덜 볶기',good:'좋음'},LV={light:'살짝',strong:'많이'};
+  const rows=ls.map(o=>{
+    const d=o.dir?DIR[o.dir]+(o.dir!=='good'&&LV[o.lv]?'('+LV[o.lv]+')':''):'';
+    const txt=[o.rdate,o.mode?'모드 '+o.mode:'',o.loss?'손실 '+o.loss+'%':''].filter(Boolean).join(' ')+' → '+[d,(o.why||[]).join(', ')].filter(Boolean).join(' · ');
+    return `<div style="${o.less?'opacity:.45':''}">${esc(txt)}</div>`;
+  }).join('');
+  return `<div style="margin-top:6px;padding:7px 10px;border-radius:8px;background:#eef3f7;color:#37474f;font-size:12px;font-weight:600;line-height:1.6"><div style="font-size:11px;color:#78909c;margin-bottom:2px">🔥 최근 로스팅 의견</div>${rows}</div>`;
+}
 function isSoldOut(b){return b&&b.status==='소진';}
 function selectedSoldOut(){return !!S.beanName&&isSoldOut(beansList.find(b=>b.name===S.beanName));}
 // 생두 선택 단계에서 소진 여부 확인 (로스팅 시작 버튼은 빈본 구동 직후 누르므로 절대 막지 않음)
@@ -868,6 +882,7 @@ function render(){
         </div>
         ${(()=>{const n=S.beanName&&beanNotes[S.beanName];if(!n||!n.direction)return '';const cl={'탐색 중':'#1565c0','기준 잡는 중':'#e65100','확정':'#2e7d32','정리':'#757575'}[n.status]||'#555';
           return `<div style="margin-top:6px;padding:7px 10px;border-radius:8px;background:#f3efe6;color:#444;font-size:12px;font-weight:600;line-height:1.5">📝 ${n.status?`<b style="color:${cl}">${n.status}</b> · `:''}${n.direction.replace(/[&<>]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[m]))}</div>`;})()}
+        ${roastOpsHtml()}
         ${selectedSoldOut()?`<div style="margin-top:6px;padding:7px 10px;border-radius:8px;background:#fff3e0;color:#c05000;font-size:12px;font-weight:600">⚠ 재고가 소진된 생두예요.</div>`:''}
         ${(()=>{const ej=ejSetupHtml();return `<div class="set-sum">${mode.label} · ${ejOn()?'배출 '+fmt(S.ejRem):'DTR '+S.dtr+'%'} · ${S.inputG||120}g <span>(자동배출 ${fmt(mode.autoEject)})</span></div>${ej}`;})()}
         ${predHtml()}

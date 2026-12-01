@@ -1286,3 +1286,16 @@ html,body,button,.tb,.fc,.chip,.btn,.btn2,[onclick]{touch-action:manipulation;}
 .dc-defdiff.ok{color:var(--muted)}
 .dc-defdiff button{margin-left:8px;border:1px solid var(--b2);background:var(--bg3);color:var(--text);border-radius:8px;padding:3px 9px;font-size:12px;font-weight:700}
 .rc2.dc-fixed{cursor:default}
+
+/* 2026-12-01 판별용 입력 */
+.dc-ichip{display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px}
+.dc-lvs{display:inline-flex;gap:4px}
+.dc-lvs button{min-height:34px;padding:0 10px;border-radius:8px;border:1.5px solid var(--b2);background:transparent;color:var(--muted);font-size:13px;font-weight:700;font-family:inherit;cursor:pointer}
+.dc-lvs button.on{border-color:var(--amber);color:var(--amber);background:rgba(255,190,80,.12)}
+.dc-lvrow{margin-top:8px;font-size:13px;color:var(--text2);display:flex;align-items:center;gap:8px}
+.dc-ropinfo{font-size:13px;color:var(--text2);margin-bottom:4px}
+.dc-autostar{font-size:14px;font-weight:800;color:var(--amber);margin:2px 0 8px}
+.dc-autostar.dim{color:var(--muted);font-weight:500;font-size:12px}
+.dc-lastext{font-size:12px;color:var(--text2);margin-top:4px}
+.dc-rop{font-size:12px;color:var(--text2);margin-top:3px}
+.dc-rop.dim{opacity:.5}
