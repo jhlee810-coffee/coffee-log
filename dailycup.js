@@ -476,8 +476,37 @@ function dcFilterChipsHtml(){
   const list=[...DC_FILTERS];if(b.filter&&!list.includes(b.filter))list.push(b.filter);   // 목록에 없는 값(예: 더가비의 하이플럭스)도 잃지 않게
   return list.map(f=>`<button class="dc-chip${b.filter===f?' on':''}" onclick="dcSetBrew('filter','${q(f)}')">${dcEsc(f)}</button>`).join('');
 }
-function dcStepsText(p){   // 레시피 요약: 앞에 지금 고른 필터를 붙임 (필터 칩을 바꾸면 같이 바뀜)
-  const f=_dc.brew.filter;return (f?'필터 '+f+' · ':'')+p.steps;
+/* 레시피 요약 (2026-12-01): 고정 문장이 아니라 지금 입력된 원두g·물g·불림·가수·시간·필터로 그때그때 만듦 → 숫자를 바꾸면 요약도 바뀜 */
+const dcN=v=>{v=+v;return isNaN(v)?0:+(v.toFixed(1));};
+function dcSecOf(t){t=String(t||'');let m;
+  if(m=t.match(/(\d+):(\d+)/))return +m[1]*60+ +m[2];
+  if(m=t.match(/(\d+)\s*분\s*(?:(\d+)\s*초)?/))return +m[1]*60+(m[2]?+m[2]:0);
+  if(m=t.match(/(\d+)\s*초/))return +m[1];
+  return 0;}
+const dcFmtT=sec=>Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0');
+function dcStepsBody(p,b){
+  const num=(v,d)=>{const x=+v;return x>0?x:(+d||0);};
+  const W=dcN(num(b.water_g,p.water_g)),C=dcN(num(b.coffee_g,p.coffee_g)),dl=+b.dilute_g>0?dcN(b.dilute_g):0;
+  const dil=dl?` · 가수 ${dl}g`:'',tm=b.time||p.time||'';
+  if(/^10푸어/.test(p.name)){
+    const a=dcN(2*C),s2=dcN(3*C),rest=dcN(W-a-s2);if(rest<=0)return p.steps;
+    const n=Math.max(1,Math.round(rest/30)),each=dcN(rest/n);
+    return `블룸 ${a}g → 0:30 ${s2}g → 1:00부터 약 15초 간격 센터 푸어 ${each}g×${n} (총 ${W}g) → ${tm||'3:15~3:30'} 다 떨어질 때까지${dil} · 하리오 V60도 가능`;
+  }
+  if(/^더블블룸/.test(p.name)){
+    const a=dcN(3*C),t3=dcN(W-2*a);if(t3<=0)return p.steps;
+    return `처음 ${a}g 원 그리며 → 0:30 ${a}g → 1:00 ${t3}g 강하게 푸어링 (총 ${W}g) → ${tm||'2:00~2:30'}에 끝${dil}`;
+  }
+  if(/^펄사 미니/.test(p.name)){
+    const n=Math.max(2,Math.round(W/50)),each=dcN(W/n),bl=dcSecOf(b.bloom)||60,parts=['스위치 닫고 블룸 '+each+'g'];
+    for(let i=1;i<n;i++)parts.push(dcFmtT(bl+30*(i-1))+(i===1?' 오픈 ':' ')+each+'g');
+    return parts.join(' → ')+` (총 ${W}g)${dil}`;
+  }
+  if(/^더가비/.test(p.name))return `블룸 없이 처음부터 ${W}g 붓기 → ${tm||'3:00'} 추출 종료 (총 ${W}g, 가수 ${dl?dl+'g':'없음'})`;
+  return p.steps;
+}
+function dcStepsText(p){   // 앞에 지금 고른 필터를 붙임
+  const f=_dc.brew.filter;return (f?'필터 '+f+' · ':'')+dcStepsBody(p,_dc.brew);
 }
 function dcBrewSummaryHtml(){   // 지금 저장될 추출값 한 줄 요약 (지난번 값이 채워져 있으니 눈으로 확인)
   const b=_dc.brew,g=b.grinder?b.grinder+(b.clicks?' '+dcClickLabel(b.grinder,b.clicks):''):'';
@@ -488,7 +517,7 @@ function dcRecipeCardHtml(){
   const e=_dc,b=e.brew,preset=DC_PRESETS.find(p=>p.name===b.recipe);
   return `<div class="dc-zone recipe"><div class="dc-zt">① 레시피 <span class="dc-opt">어떻게 내렸는지 먼저 확인 · 지난번 값이 채워져 있어요</span></div>
     <div class="dc-mini">💧 물</div><div class="dc-chips">${dcWaterChipsHtml()}</div>
-    <div class="dc-mini">레시피 <span class="dc-opt">누르면 아래 값을 한 번에 채움 (물은 그대로)</span></div>${dcRecipeChipsHtml()}
+    <div class="dc-mini">레시피 <span class="dc-opt">누르면 그 레시피로 마지막에 쓴 값이 채워져요 (처음이면 기본값 · 물은 그대로)</span></div>${dcRecipeChipsHtml()}
     <div class="dc-mini">필터 <span class="dc-opt">고르면 아래 요약도 같이 바뀜 · 다시 누르면 해제</span></div><div class="dc-chips">${dcFilterChipsHtml()}</div>
     ${preset&&preset.steps?`<div class="dc-steps-note">${dcEsc(dcStepsText(preset))}</div>`:''}
     <div class="dc-bsum">${dcBrewSummaryHtml()}</div>
@@ -593,10 +622,16 @@ function dcTimeAdj(d){
   let sec=m?(+m[1])*60+(+m[2]):180;sec=Math.max(0,sec+d);
   _dc.brew.time=Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0');dcRerender();
 }
+function dcLastOfRecipe(name){   // 그 레시피로 가장 최근에 기록한 추출값 (수정 중인 기록은 제외)
+  const r=dcSortedRecords().find(x=>x.id!==(_dc&&_dc.editId)&&x.brew&&x.brew.recipe===name);
+  return r?r.brew:null;
+}
+const DC_RECIPE_KEYS=['dripper','filter','grinder','clicks','coffee_g','water_g','dilute_g','temp','bloom','time'];   // 물(water)은 레시피를 골라도 그대로
 function dcApplyPreset(i){
   const p=DC_PRESETS[i];if(!p)return;
   if(_dc.brew.recipe===p.name){_dc.brew.recipe='';dcRerender();return;}
-  ['dripper','filter','grinder','clicks','coffee_g','water_g','dilute_g','temp','bloom','time'].forEach(k=>{if(p[k]!=null)_dc.brew[k]=p[k];});
+  const last=dcLastOfRecipe(p.name),has=v=>v!==''&&v!=null;
+  DC_RECIPE_KEYS.forEach(k=>{if(last&&has(last[k]))_dc.brew[k]=last[k];else if(p[k]!=null)_dc.brew[k]=p[k];else if(k==='filter')_dc.brew.filter='';});   // 필터 정보가 전혀 없는 레시피는 앞 레시피의 필터를 끌고 오지 않음   // 지난번에 쓴 값 우선, 비어 있으면 프리셋 기본값
   _dc.brew.recipe=p.name;dcRerender();
 }
 function dcSetRestOk(v){_dc.rest_ok=_dc.rest_ok===v?'':v;dcRerender();}   // 같은 걸 다시 누르면 해제 (비워 둬도 됨)
@@ -613,7 +648,9 @@ function dcSetBrew(k,v){_dc.brew[k]=_dc.brew[k]===v?'':v;dcRerender();}
 function dcSetRecipe(i){
   const r=dcAllRecipes()[i];if(!r)return;
   if(_dc.brew.recipe===r.name){_dc.brew.recipe='';dcRerender();return;}
-  Object.assign(_dc.brew,{recipe:r.name,coffee_g:r.coffee_g||_dc.brew.coffee_g,water_g:r.water_g||_dc.brew.water_g,temp:r.temp||_dc.brew.temp});
+  const last=dcLastOfRecipe(r.name),has=v=>v!==''&&v!=null;
+  _dc.brew.filter='';if(last)DC_RECIPE_KEYS.forEach(k=>{if(has(last[k]))_dc.brew[k]=last[k];});
+  Object.assign(_dc.brew,{recipe:r.name,coffee_g:(last&&has(last.coffee_g)?last.coffee_g:r.coffee_g)||_dc.brew.coffee_g,water_g:(last&&has(last.water_g)?last.water_g:r.water_g)||_dc.brew.water_g,temp:(last&&has(last.temp)?last.temp:r.temp)||_dc.brew.temp});
   dcRerender();
 }
 function dcAddDripper(){
