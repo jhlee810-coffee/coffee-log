@@ -899,7 +899,8 @@ function dcSave(){
     date:e.date,
     bean_info:{roast_id:e.sel.roast_id,bean_id:e.sel.bean_id,rb_id:e.sel.rb_id,roastery:e.sel.roastery,decaf:e.sel.decaf||'',bean:e.sel.bean,roast_date:e.sel.roast_date,mode:e.sel.mode,dtr:e.sel.dtr,loss:e.sel.loss,batch_no:e.sel.batch_no,manual:e.sel.manual||'',frozen:e.sel.frozen||''},
     degas_days:dcDays(e.date,e.sel.roast_date),rest_ok:e.rest_ok||'',
-    stars:effStars,stars_auto:(()=>{const a=dcAutoStars(e);return a==null?'':+a.toFixed(1);})(),sweet:e.sweet||'',acidity:e.acidity,aroma:e.aroma,notes_felt:e.notes_felt.slice(),aroma_level:e.aroma_level,aroma_types:e.aroma_types.slice(),aroma_where:e.aroma_where.slice(),issues:e.issues.slice(),
+    stars:effStars,stars_auto:(()=>{const a=dcAutoStars(e);return a==null?'':+a.toFixed(1);})(),stars_man:e.starsMan&&e.stars?1:'',   // 직접 누른 별점일 때만 1 (추천을 그대로 받아들였으면 저장 안 함)
+    sweet:e.sweet||'',acidity:e.acidity,aroma:e.aroma,notes_felt:e.notes_felt.slice(),aroma_level:e.aroma_level,aroma_types:e.aroma_types.slice(),aroma_where:e.aroma_where.slice(),issues:e.issues.slice(),
     issue_level:Object.fromEntries(Object.entries(e.issue_level||{}).filter(([k])=>e.issues.includes(k)&&k!=='문제 없음')),
     extraction:e.extraction&&e.extraction.v?{...e.extraction}:'',
     roast_op:e.sel.roast_id&&(e.roast_op.dir||e.roast_op.why.length)?{dir:e.roast_op.dir,lv:e.roast_op.lv,why:e.roast_op.why.slice()}:'',
@@ -947,7 +948,7 @@ function dcEdit(id){
   _dc={editId:r.id,rest_ok:r.rest_ok||'',date:r.date,sel:live?dcSnapFromRoast(live):liveRb?rbSnap(liveRb):{...s},stars:r.stars||0,balance:r.balance||'',strength:r.strength||'',
        good:(r.good||[]).slice(),bad:(r.bad||[]).slice(),
        sweet:+r.sweet||0,acidity:r.acidity||'',aroma:r.aroma||'',notes_felt:(r.notes_felt||[]).slice(),aroma_level:r.aroma_level||'',aroma_types:(r.aroma_types||[]).slice(),aroma_where:(r.aroma_where||[]).slice(),issues:(r.issues||[]).slice(),issue_level:{...(r.issue_level||{})},cool:(r.cool||[]).slice(),memo_hot:r.memo_hot||'',memo_cool:r.memo_cool||'',
-       extraction:{...(r.extraction||{})},roast_op:{dir:'',lv:'',why:[],...(r.roast_op||{}),why:((r.roast_op||{}).why||[]).slice()},starsMan:!!r.stars,   // 수정할 땐 저장돼 있던 별점이 최종값
+       extraction:{...(r.extraction||{})},roast_op:{dir:'',lv:'',why:[],...(r.roast_op||{}),why:((r.roast_op||{}).why||[]).slice()},starsMan:!!r.stars_man||(r.stars_auto==null&&!!r.stars),   // stars_man 있으면 직접 누른 별점 / 추천 별점만 있고 stars_man 없으면 추천을 받아들인 것 / 둘 다 없는 옛 기록은 직접 고른 것으로 취급
        brew:{recipe:'',dripper:'',grinder:'',clicks:'',coffee_g:'',water_g:'',temp:'',time:'',bloom:'',dilute_g:'',water:'',...(r.brew||{})},memo:r.memo||'',more:true};
   renderDailyCup();window.scrollTo(0,0);
 }
