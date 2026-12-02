@@ -3,16 +3,16 @@
 // 저장하는 값은 없음 — 전부 db 에서 그때그때 계산. 앱이 최적기를 추정하지 않고 기록된 사실만 보여 줌.
 // 열기: openBoardBean(생두id) / openBoardRoast(로스팅id) / openBoardRb(산 원두id) — bdLink(html,'b'|'r'|'rb',id) 로 이름을 눌러 열리게 함
 
-let _bd=null;   // {kind,id,sort:'date'|'loss'|'lossd',open:{rid:true},allRecipes:false}
+let _bd=null;   // {kind,id,sort:'dated'|'loss'|'lossd',open:{rid:true},allRecipes:false}
 const BD_ZONES=['아주 라이트','라이트','미디엄','미디엄 다크','다크'];
 
 function bdLink(html,kind,id){return `<span class="bd-lnk" onclick="event.stopPropagation();${kind==='b'?'openBoardBean':kind==='r'?'openBoardRoast':'openBoardRb'}('${id}')">${html}</span>`;}
-function openBoardBean(id){if(!(db.beans||[]).some(b=>b.id===id))return;_bd={kind:'b',id,sort:'date',open:{},allRecipes:false};bdRender();openMo('moBoard');const m=document.querySelector('#moBoard .mbox');if(m)m.scrollTop=0;}
+function openBoardBean(id){if(!(db.beans||[]).some(b=>b.id===id))return;_bd={kind:'b',id,sort:'dated',open:{},allRecipes:false};bdRender();openMo('moBoard');const m=document.querySelector('#moBoard .mbox');if(m)m.scrollTop=0;}
 function openBoardRoast(rid){const r=(db.roasts||[]).find(x=>x.id===rid);const b=r&&beanOfRoast(r);if(!b)return;openBoardBean(b.id);_bd.open[rid]=true;bdRender();}
-function openBoardRb(id){if(!(db.roasted_beans||[]).some(b=>b.id===id))return;_bd={kind:'rb',id,sort:'date',open:{},allRecipes:false};bdRender();openMo('moBoard');const m=document.querySelector('#moBoard .mbox');if(m)m.scrollTop=0;}
-function bdSort(s){   // 같은 버튼을 다시 누르면 방향이 뒤집힘: date(과거 위) ↔ dated(최신 위) / loss(낮은 순) ↔ lossd(높은 순). 처음 누르면 과거 위·낮은 순
+function openBoardRb(id){if(!(db.roasted_beans||[]).some(b=>b.id===id))return;_bd={kind:'rb',id,sort:'dated',open:{},allRecipes:false};bdRender();openMo('moBoard');const m=document.querySelector('#moBoard .mbox');if(m)m.scrollTop=0;}
+function bdSort(s){   // 같은 버튼을 다시 누르면 방향이 뒤집힘: date(과거 위) ↔ dated(최신 위) / loss(낮은 순) ↔ lossd(높은 순). 처음엔 날짜순은 최신 위·손실률순은 낮은 순
   const cur=_bd.sort,flip={date:'dated',dated:'date',loss:'lossd',lossd:'loss'};
-  _bd.sort=(cur===s||cur===s+'d')?flip[cur]:s;bdRender(true);
+  _bd.sort=(cur===s||cur===s+'d')?flip[cur]:(s==='date'?'dated':s);bdRender(true);   // 처음엔 날짜순 = 최신 위(기본), 다시 누르면 과거 위
 }
 const bdCupsNewest=a=>a.slice().sort((x,y)=>(y.date||'').localeCompare(x.date||'')||((y.created_at||0)-(x.created_at||0)));   // 펼친 마신 기록은 최신이 맨 위
 function bdToggle(rid){_bd.open[rid]=!_bd.open[rid];bdRender(true);}
