@@ -490,7 +490,7 @@ async function lbRenderAll(){
   if(lbConnected()&&_lb.res.length){_lb.roll=await lbRollCheck([...new Set(_lb.jobs.map(j=>j.type))]);lbPreviewState();}
 }
 /* ── 소분 (진공·냉동 / 나눔) — 2026-11-12 ──
-   _lb.vac = {mode:'frz'|'gift', kind:'roast'|'rb', id, g(한 봉지 g), nfull(냉동: 꽉 찬 봉지 수, 0 가능), rem(냉동: 자투리 g, 0.1 단위), remEdited, qty(나눔 장수), all(나눔 전량), remain(앱이 추정한 남은 양, 0.1g), norec(다시 출력만, 기록 안 함)}
+   _lb.vac = {mode:'frz'|'gift', kind:'roast'|'rb', id, g(한 봉지 g), nfull(냉동: 꽉 찬 봉지 수, 0 가능), rem(냉동: 자투리 g, 0.1 단위), remEdited, qty(나눔 장수), all(나눔 전량), remain(앱이 추정한 남은 양, 0.1g), norec(다시 출력: 새로 냉동 기록은 안 만들지만, 이미 냉동한 배치면 출력한 구성으로 냉동 기록을 맞춤)}
    2026-12-02: 냉동은 총량을 입력받지 않음 — 한 봉지 g · 꽉 찬 봉지 수 · 자투리 g 를 넣으면 총량은 계산. 자투리(>0)는 마지막 봉지에 합치지 않고 별도 봉지·별도 라벨 1장. 무게는 소수점 첫째 자리까지 */
 const LB_FRZ_G=[10,12,15,17,18,20,25], LB_GIFT_G=[20,50,100,150,200];
 function lbVacRec(kind,id){return kind==='rb'?(typeof rbList==='function'?rbList():[]).find(x=>x.id===id):(db.roasts||[]).find(x=>x.id===id);}
@@ -577,9 +577,18 @@ async function lbDoPrint(){
 /* 라벨 이미지 저장 (프린터를 못 쓰는 브라우저용) — 설계 방향(가로) 그대로, 여러 장이면 세로로 이어 한 장 */
 /* 소분 라벨을 뽑았으면 기록: 냉동 → 배치에 냉동 N봉, 나눔 → 나눔 g 기록(전량이면 배치 정리). 다시 출력(norec)은 기록 안 함 */
 function lbApplyVac(){
-  const v=_lb.vac;if(!v||!v.mode||v.norec)return '';
+  const v=_lb.vac;if(!v||!v.mode)return '';
   const pl=lbVacPlan(v);if(!pl.n)return '';
   const rec=lbVacRec(v.kind,v.id);if(!rec)return '';
+  if(v.norec){   // [🏷 라벨 다시]: 이미 냉동한 배치면 "출력물이 가장 정확"하니 냉동 기록을 출력한 구성에 맞춤 (냉동한 날은 그대로 → 숙성 멈춤 계산 불변)
+    if(v.mode!=='frz'||!rec.frozen)return '';
+    const same=String(rec.frozen_qty||'')===String(pl.n)&&fmtG1(rec.frozen_last||0)===fmtG1(pl.rem||0)&&(pl.nfull===0||fmtG1(rec.frozen_g)===fmtG1(pl.g));
+    if(same)return '';
+    rec.frozen_g=fmtG1(pl.g);rec.frozen_qty=String(pl.n);
+    if(pl.rem>0)rec.frozen_last=fmtG1(pl.rem);else delete rec.frozen_last;
+    saveDB();frozenRefresh();
+    return `🧊 냉동 기록도 출력물에 맞췄어요 (${frozenText(rec).replace('🧊 ','')})`;
+  }
   if(v.mode==='frz')return setFrozen(v.kind,v.id,true,{g:pl.g,qty:pl.n,last:pl.rem})?`🧊 냉동 ${pl.n}봉으로 기록했어요`:'';
   if(v.all){
     if(v.kind==='roast'){if(!rec.stock_state)setRoastState(v.id,'gift');}

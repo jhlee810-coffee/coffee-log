@@ -4,6 +4,7 @@
 // 들어가는 길: 홈 "🧊 냉동고" 칸·"🧊 냉동 중" 칩 / 기타 ▾ 메뉴.
 let _frzView='ori';   // 'ori' 원산지별 | 'old' 로스팅 오래된 순
 let _frzKind='all';   // 'all' | 'own' | 'rb'
+let _frzOpen={};      // 레시피를 펼친 칸 {배치 id:true} (냉동고 화면을 보는 동안만 기억)
 
 const frzEsc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -33,6 +34,12 @@ function frzRecipeHtml(b){
   return `<div class="frz-rec"><div class="frz-rg">${rows.map(([k,v])=>`<div class="frz-rr"><span>${k}</span><b>${v?frzEsc(v):'—'}</b></div>`).join('')}</div>
     <div class="frz-steps"><span>붓기 순서</span> ${steps?frzEsc(steps):'—'}</div></div>`;
 }
+function frzRecipeSum(b){   // 접힌 상태의 한 줄 요약: 레시피 · 원두g→물g · 온도 · 그라인더
+  b=b||{};const g=b.grinder?b.grinder+(b.clicks?' '+dcClickLabel(b.grinder,b.clicks):''):'';
+  return [b.recipe||b.dripper,b.coffee_g&&b.water_g?`${fmtG1(b.coffee_g)}g→${fmtG1(b.water_g)}g`:'',dcTempLabel(b.temp),g].filter(Boolean).join(' · ')||'레시피 기록';
+}
+function frzToggle(id){_frzOpen[id]=!_frzOpen[id];renderFreezer();}
+function frzToggleAll(){const its=frzItems(),all=its.length&&its.every(i=>_frzOpen[i.id]);its.forEach(i=>{_frzOpen[i.id]=!all;});renderFreezer();}
 function frzCardHtml(it){
   const own=it.kind==='own',r=it.rec,t=frozenText(r),w=frozenWeightG(r),best=frzBestCup(it);
   const name=own?bdLink(frzEsc(roastAlias(r)),'r',r.id):`<span class="rb-shop">${frzEsc(r.roastery||'구매')}</span> ${bdLink(frzEsc(rbAlias(r)),'rb',r.id)}`;   // 구매 원두는 로스터리 이름이 앞
@@ -43,7 +50,7 @@ function frzCardHtml(it){
     <div class="frz-meta">${meta}</div>
     <div class="frz-bags">${frzEsc(t)}${w!=null?` · ≈ ${fmtG1(w)}g`:''} <span>· ${frzEsc(alMD(r.frozen))} 냉동</span></div>
     <div class="frz-rate">${rate}</div>
-    ${best?frzRecipeHtml(best.brew):''}
+    ${best?`<div class="frz-rsum" onclick="event.stopPropagation();frzToggle('${it.id}')">☕ ${frzEsc(frzRecipeSum(best.brew))} <i>${_frzOpen[it.id]?'▴':'▾'}</i></div>${_frzOpen[it.id]?frzRecipeHtml(best.brew):''}`:''}
     <div class="frz-go">☕ 이 배치로 한 잔 기록 ▸</div></div>`;
 }
 function frzOpen(kind,id){if(kind==='own')openDailyCupRoast(id);else openDailyCupRb(id);}
@@ -64,6 +71,7 @@ function renderFreezer(){
   el.innerHTML=`<div class="sh"><div class="stl">🧊 냉동고</div></div>
     <div class="rb-sum">🧊 <b>${list.length}배치</b> · ${bags}봉${wt?` · ≈ ${fmtG1(wt)}g`:''} <span class="frz-hint">냉동한 날 숙성이 멈춘 상태로 보관해요</span></div>
     <div class="filters"><div class="frow">${chip(_frzView==='ori',"frzSet('view','ori')",'원산지별')}${chip(_frzView==='old',"frzSet('view','old')",'로스팅 오래된 순')}</div>
-    <div class="frow">${chip(_frzKind==='all',"frzSet('kind','all')",'모두')}${chip(_frzKind==='own',"frzSet('kind','own')",'🔥 내 로스팅')}${chip(_frzKind==='rb',"frzSet('kind','rb')",'🛒 구매 원두')}</div></div>
+    <div class="frow">${chip(_frzKind==='all',"frzSet('kind','all')",'모두')}${chip(_frzKind==='own',"frzSet('kind','own')",'🔥 내 로스팅')}${chip(_frzKind==='rb',"frzSet('kind','rb')",'🛒 구매 원두')}</div>
+    <div class="frow">${chip(false,'frzToggleAll()',all.length&&all.every(i=>_frzOpen[i.id])?'레시피 모두 접기 ▴':'레시피 모두 펼치기 ▾')}</div></div>
     <div class="frz-list">${body}</div>`;
 }
