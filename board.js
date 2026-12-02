@@ -10,7 +10,11 @@ function bdLink(html,kind,id){return `<span class="bd-lnk" onclick="event.stopPr
 function openBoardBean(id){if(!(db.beans||[]).some(b=>b.id===id))return;_bd={kind:'b',id,sort:'date',open:{},allRecipes:false};bdRender();openMo('moBoard');const m=document.querySelector('#moBoard .mbox');if(m)m.scrollTop=0;}
 function openBoardRoast(rid){const r=(db.roasts||[]).find(x=>x.id===rid);const b=r&&beanOfRoast(r);if(!b)return;openBoardBean(b.id);_bd.open[rid]=true;bdRender();}
 function openBoardRb(id){if(!(db.roasted_beans||[]).some(b=>b.id===id))return;_bd={kind:'rb',id,sort:'date',open:{},allRecipes:false};bdRender();openMo('moBoard');const m=document.querySelector('#moBoard .mbox');if(m)m.scrollTop=0;}
-function bdSort(s){_bd.sort=_bd.sort===s?(s==='loss'?'lossd':s):s;bdRender(true);}
+function bdSort(s){   // 같은 버튼을 다시 누르면 방향이 뒤집힘: date(과거 위) ↔ dated(최신 위) / loss(낮은 순) ↔ lossd(높은 순). 처음 누르면 과거 위·낮은 순
+  const cur=_bd.sort,flip={date:'dated',dated:'date',loss:'lossd',lossd:'loss'};
+  _bd.sort=(cur===s||cur===s+'d')?flip[cur]:s;bdRender(true);
+}
+const bdCupsNewest=a=>a.slice().sort((x,y)=>(y.date||'').localeCompare(x.date||'')||((y.created_at||0)-(x.created_at||0)));   // 펼친 마신 기록은 최신이 맨 위
 function bdToggle(rid){_bd.open[rid]=!_bd.open[rid];bdRender(true);}
 
 /* ── 계산 ── */
@@ -90,19 +94,19 @@ function bdBeanHtml(){
   const loss=r=>{const L=alLoss(r);return L?+L.v:null;};
   const list=roasts.slice().sort((a,c)=>{
     if(_bd.sort==='loss'||_bd.sort==='lossd'){const x=loss(a),y=loss(c);if(x==null&&y==null)return 0;if(x==null)return 1;if(y==null)return -1;return _bd.sort==='loss'?x-y:y-x;}
-    return (a.date||'').localeCompare(c.date||'')||(+a.batch_no||0)-(+c.batch_no||0);});
+    const dd=(a.date||'').localeCompare(c.date||'')||(+a.batch_no||0)-(+c.batch_no||0);return _bd.sort==='dated'?-dd:dd;});
   h+=`<div class="bd-sec">🔥 배치 목록 <span>누르면 마신 기록이 펼쳐져요</span></div>
-    <div class="bd-sort"><button class="${_bd.sort==='date'?'on':''}" onclick="bdSort('date')">날짜순</button><button class="${_bd.sort==='loss'||_bd.sort==='lossd'?'on':''}" onclick="bdSort('loss')">손실률순${_bd.sort==='lossd'?' ↓':_bd.sort==='loss'?' ↑':''}</button></div>`;
+    <div class="bd-sort"><button class="${_bd.sort==='date'||_bd.sort==='dated'?'on':''}" onclick="bdSort('date')">날짜순${_bd.sort==='dated'?' ↓ 최신 위':_bd.sort==='date'?' ↑ 과거 위':''}</button><button class="${_bd.sort==='loss'||_bd.sort==='lossd'?'on':''}" onclick="bdSort('loss')">손실률순${_bd.sort==='lossd'?' ↓ 높은 순':_bd.sort==='loss'?' ↑ 낮은 순':''}</button></div>`;
   h+=list.map(r=>{
     const cups=cm[r.id]||[],st=bdStars(cups),avg=bdAvg(st),open=!!_bd.open[r.id];
     const z=roastZone(r),lc=typeof levelColor==='function'?levelColor(z):'#999';
     const tt=r.total_time?r.total_time+(r.eject_time?`(잔여 ${r.eject_time})`:''):'';
     const l2=[roastInfoHtml(r),tt?bdE(tt):''].filter(Boolean).join(' · ');   // 구간 · 모드 · DTR · 손실 (통일 정보 줄) · 시간
     const easy=open?bdEasyLines(r.id):[];
-    return `<div class="bd-b${open?' open':''}"><div class="bd-b1" onclick="bdToggle('${r.id}')"><div class="bd-bt"><b>${bdE([alMD(r.date),r.batch_no?r.batch_no+'번':''].filter(Boolean).join(' · '))}</b>${ageHtml(r)}</div>
+    return `<div class="bd-b${open?' open':''}"><div class="bd-b1" onclick="bdToggle('${r.id}')"><div class="bd-bt"><b>${bdE([alMD(r.date),r.batch_no?r.batch_no+'번':''].filter(Boolean).join(' · '))}</b>${roastHeld(r)?ageHtml(r):`<span class="rst-bdg">${roastStateLabel(r.stock_state)}</span>`}</div>
       <div class="bd-bd">${l2}</div>
-      <div class="bd-bc">${cups.length?`☕ ${cups.length}잔 · ★${bdF(avg)} <span class="bd-dots">${st.map(v=>'<i class="s'+v+'">'+v+'</i>').join('')}</span>`:'<span class="dim">아직 안 마셨어요</span>'}</div></div>
-      ${open?`<div class="bd-bx">${cups.map(bdCupLine).join('')||'<div class="bd-cup dim">시음 기록 없음</div>'}${easy.map(t=>`<div class="bd-easy">⚖️ ${bdE(t)}</div>`).join('')}</div>`:''}</div>`;}).join('');
+      <div class="bd-bc">${cups.length?`☕ ${cups.length}잔 · ★${bdF(avg)} <span class="bd-dots">${st.map(v=>'<i class="s'+v+'">'+v+'</i>').join('')}</span>${roastHeld(r)?'':` <span class="dim">· ${roastStateLabel(r.stock_state)}</span>`}`:(roastHeld(r)?'<span class="dim">아직 안 마셨어요</span>':`<span class="dim">${roastStateLabel(r.stock_state)} · 마신 기록 없음</span>`)}</div></div>
+      ${open?`<div class="bd-bx">${bdCupsNewest(cups).map(bdCupLine).join('')||'<div class="bd-cup dim">시음 기록 없음</div>'}${easy.map(t=>`<div class="bd-easy">⚖️ ${bdE(t)}</div>`).join('')}</div>`:''}</div>`;}).join('');
   // ④ 추출 레시피
   const withBrew=allCups.filter(c=>c.brew&&(c.brew.recipe||c.brew.dripper||c.brew.grinder||c.brew.coffee_g));
   if(withBrew.length){
@@ -147,5 +151,5 @@ function bdRbHtml(){
   const st=bdStars(cups);
   const age=ageHtml(b);
   return bdTopHtml(rbAlias(b),b.name,`<div class="bd-sum">${age}</div><div class="bd-sum">마신 ${cups.length}잔${st.length?' · 평균 ★'+bdF(bdAvg(st)):''}</div>`,rbNameHtml(b))
-    +`<div class="bd-sec">☕ 시음 기록 <span>날짜순</span></div>`+(cups.map(bdCupLine).join('')||'<div class="bd-empty">아직 마신 기록이 없어요</div>');
+    +`<div class="bd-sec">☕ 시음 기록 <span>최신이 위</span></div>`+(bdCupsNewest(cups).map(bdCupLine).join('')||'<div class="bd-empty">아직 마신 기록이 없어요</div>');
 }
