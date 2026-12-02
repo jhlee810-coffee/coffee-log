@@ -491,6 +491,25 @@ function migrate20261130c(){
 }
 
 /* 앱 열 때(동기화 뒤) 한 번 실행 — 바뀐 게 있으면 한 번만 저장 */
+/* 2026-12-02: '다 마심'인데 냉동 표시가 남은 배치 3개의 냉동 표시만 풀기 (냉동 관련 4개 필드만 지움, 다른 값은 안 건드림).
+   조건이 맞을 때만(stock_state==='done' 이고 frozen 이 남아 있을 때) 지우므로 폰의 실제 상태가 다르면 그 배치는 건너뜀 */
+const MIGRATION_20261202='unfreeze-done-batches-20261202';
+function migrate20261202(){
+  if(!db||!Array.isArray(db.roasts))return false;
+  db.migrations=db.migrations||[];
+  if(db.migrations.includes(MIGRATION_20261202))return false;
+  const info=[];
+  ['mw1gj19mqrh','mw1jpohbuma','mw5usocifdk'].forEach(id=>{
+    const r=db.roasts.find(x=>x.id===id);if(!r)return;
+    if(r.stock_state==='done'&&r.frozen){
+      info.push({id,name:r.bean_name,date:r.date,was:{frozen:r.frozen,g:r.frozen_g||'',qty:r.frozen_qty||'',last:r.frozen_last||''}});
+      delete r.frozen;delete r.frozen_g;delete r.frozen_qty;delete r.frozen_last;
+    }
+  });
+  try{localStorage.setItem('fix20261202_info',JSON.stringify(info));}catch(e){}
+  db.migrations.push(MIGRATION_20261202);
+  return info.length>0||true;
+}
 function runDataFixes(){
   let changed=false;
   try{changed=migrate20261106()||changed;}catch(e){console.warn('데이터 정리 실패',e);}
@@ -507,6 +526,7 @@ function runDataFixes(){
   try{changed=migrate20261130()||changed;}catch(e){console.warn('카구모 묶음·쉬운 커핑 이름 정리 실패',e);}
   try{changed=migrate20261130b()||changed;}catch(e){console.warn('별칭 3개 정리 실패',e);}
   try{changed=migrate20261130c()||changed;}catch(e){console.warn('카구모 합치기 실패',e);}
+  try{changed=migrate20261202()||changed;}catch(e){console.warn('냉동 표시 정리 실패',e);}
   try{changed=backfillRoastTimes()||changed;}catch(e){console.warn('로스팅 계산값 채우기 실패',e);}
   try{changed=reapplyRoastLevels()||changed;}catch(e){console.warn('로스팅 단계 다시 지정 실패',e);}
   try{changed=fixStockStatus()||changed;}catch(e){console.warn('재고 상태 정리 실패',e);}
