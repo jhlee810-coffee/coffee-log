@@ -47,15 +47,19 @@ function rbCups(b){return (db.dailycups||[]).filter(r=>r.bean_info&&r.bean_info.
 /* ── 원두 목록 (2026-11-12 개편) ──
    산 원두 + 내가 로스팅한 원두(1배치 = 1항목)를 생두별로 묶어서 보여 줌.
    내 로스팅은 로스팅 기록(db.roasts)을 그대로 보여 주기만 함 (데이터를 따로 만들지 않음). 산 원두는 db.roasted_beans */
-let _rbKind='all';   // 'all' | 'own' | 'bought' | 'frozen'
+let _rbKind='all';   // 'all' | 'own' | 'bought'
 
 /* 잔량(대략): 로스팅 배출 g(없으면 투입×0.85) − 그 배치로 마신 커피 원두 g 합(커피 한 잔 기록의 원두 g, 없으면 15g) */
 function rbUsedG(match){return (db.dailycups||[]).filter(c=>match(c.bean_info||{})).reduce((s,c)=>s+(parseFloat((c.brew||{}).coffee_g)||15),0);}
-function ownRemainG(r){
+function ownRemainRaw(r){
   const out=parseFloat(r.output_g)||(parseFloat(r.input_g)?parseFloat(r.input_g)*0.85:0);
-  return Math.max(0,Math.round(out-rbUsedG(s=>s.roast_id===r.id)-giftedG(r)));
+  return Math.max(0,out-rbUsedG(s=>s.roast_id===r.id)-giftedG(r));
 }
-function boughtRemainG(b){return Math.max(0,Math.round((parseFloat(b.weight_g)||0)-rbUsedG(s=>s.rb_id===b.id)-giftedG(b)));}
+function boughtRemainRaw(b){return Math.max(0,(parseFloat(b.weight_g)||0)-rbUsedG(s=>s.rb_id===b.id)-giftedG(b));}
+function ownRemainG(r){return Math.round(ownRemainRaw(r));}
+function boughtRemainG(b){return Math.round(boughtRemainRaw(b));}
+function ownRemainG1(r){return +ownRemainRaw(r).toFixed(1);}       // 0.1g 단위 (냉동·나눔 라벨 입력의 추정 남은 양)
+function boughtRemainG1(b){return +boughtRemainRaw(b).toFixed(1);}
 function fmtWeight(g){g=Math.round(g||0);return g>=1000?(g/1000).toFixed(1)+'kg':g+'g';}
 
 /* 홈 요약·원두 탭 머리에 쓰는 재고 요약 (무게는 대략) */
@@ -63,15 +67,18 @@ function stockSummary(){
   const inStock=(db.beans||[]).filter(b=>b.status!=='소진'&&b.status!=='샘플');
   let green=0,unknown=0;
   inStock.forEach(b=>{const u=beanUsage(b);if(u.remaining==null)unknown++;else green+=Math.max(0,u.remaining);});
-  const own=(db.roasts||[]).filter(roastHeld).map(r=>({r,g:ownRemainG(r),bean:beanOfRoast(r)}));
-  const bought=rbList().filter(b=>b.status!==RB_STATUS_DONE).map(b=>({b,g:boughtRemainG(b)}));
+  const own=(db.roasts||[]).filter(r=>roastHeld(r)&&!r.frozen).map(r=>({r,g:ownRemainG(r),bean:beanOfRoast(r)}));      // 마시는 원두 = 냉동분 제외 (2026-12-02)
+  const bought=rbList().filter(b=>b.status!==RB_STATUS_DONE&&!b.frozen).map(b=>({b,g:boughtRemainG(b)}));
+  const frz=[...(db.roasts||[]).filter(r=>roastHeld(r)&&r.frozen).map(r=>({rec:r,name:roastAlias(r),g:ownRemainG(r)})),
+             ...rbList().filter(b=>b.status!==RB_STATUS_DONE&&b.frozen).map(b=>({rec:b,name:rbAlias(b),g:boughtRemainG(b)}))];
   const sum=a=>a.reduce((s,x)=>s+x.g,0);
   const ownKinds=new Set(own.map(x=>x.bean?x.bean.id:x.r.bean_name));
   const boughtKinds=new Set(bought.map(x=>String(x.b.name).replace(/\s+/g,'')));
   return {greenG:green,greenKinds:inStock.length,greenUnknown:unknown,
     ownKinds:ownKinds.size,ownBatches:own.length,ownG:sum(own),
     boughtKinds:boughtKinds.size,boughtItems:bought.length,boughtG:sum(bought),
-    frozenG:sum(own.filter(x=>x.r.frozen))+sum(bought.filter(x=>x.b.frozen)),
+    frozenG:+frz.reduce((a,x)=>a+(frozenWeightG(x.rec)!=null?frozenWeightG(x.rec):x.g),0).toFixed(1),   // 냉동고: 남은 봉지 무게 합(수량 없는 옛 기록은 추정 남은 양)
+    frozenBags:frz.reduce((a,x)=>a+(frozenLeft(x.rec)||0),0),frozenBatches:frz.length,frozenKinds:new Set(frz.map(x=>x.name)).size,
     roastCount:(db.roasts||[]).length,
     inputG:(db.roasts||[]).reduce((s,r)=>s+(parseFloat(r.input_g)||DEFAULT_INPUT_G),0)};
 }
@@ -92,7 +99,7 @@ function renderRoastedBeans(){
   const el=document.getElementById('rbRoot');if(!el)return;
   const t=today(),q=_rbSearch.toLowerCase().replace(/\s+/g,'');
   const all=rbItems();
-  const inKind=it=>_rbKind==='all'||(_rbKind==='own'?it.kind==='own':_rbKind==='bought'?it.kind==='bought':!!it.frozen);
+  const inKind=it=>!it.frozen&&(_rbKind==='all'||(_rbKind==='own'?it.kind==='own':it.kind==='bought'));   // 냉동 배치는 🧊 냉동고 화면에서 (2026-12-02)
   const inState=it=>_rbFilter==='all'||(_rbFilter==='done'?!it.held:it.held);
   const text=it=>it.kind==='own'
     ?[it.rec.bean_name,roastAlias(it.rec),it.bean.origin,it.bean.process,it.bean.cup_notes,it.bean.shop].join('')
@@ -104,9 +111,10 @@ function renderRoastedBeans(){
   if(_rbOS&&!(_rbOS.startsWith('origin:')?origins.includes(_rbOS.slice(7)):shops.includes(_rbOS.slice(5))))_rbOS='';
   const inOS=it=>!_rbOS||(_rbOS.startsWith('origin:')?rbOriginOf(it)===_rbOS.slice(7):rbShopOf(it)===_rbOS.slice(5));
   const list=base.filter(it=>inOS(it)&&(!q||text(it).toLowerCase().replace(/\s+/g,'').includes(q)));
-  // 생두별로 묶기
+  // 생두별로 묶기 (숙성 단계순일 때만 — 로스팅 최신순·오래된 순은 배치 하나하나를 날짜순으로 쭉)
+  const flatMode=_rbSort!=='stage';
   const groups=[],gi={};
-  list.forEach(it=>{
+  if(!flatMode)list.forEach(it=>{
     const own=it.kind==='own';
     const k=own?'b:'+(it.bean.id||it.rec.bean_name):'rb:'+String(it.rec.name).replace(/\s+/g,'');
     if(!(k in gi)){gi[k]=groups.length;groups.push({k,own,
@@ -115,6 +123,7 @@ function renderRoastedBeans(){
       notes:own?(it.bean.cup_notes||''):(it.rec.cup_notes||''),items:[]});}
     groups[gi[k]].items.push(it);
   });
+  if(flatMode)list.forEach(it=>{it.s=rbItemStage(it,t);});
   groups.forEach(g=>{
     g.items.sort((a,b)=>((a.held?0:1)-(b.held?0:1))||(a.date||'').localeCompare(b.date||'')||(+a.rec.batch_no||0)-(+b.rec.batch_no||0));   // 먼저 볶은 것부터
     g.items.forEach(it=>{it.s=rbItemStage(it,t);});
@@ -122,26 +131,25 @@ function renderRoastedBeans(){
     g.g=g.items.filter(it=>it.held).reduce((s,it)=>s+(it.kind==='own'?ownRemainG(it.rec):boughtRemainG(it.rec)),0);
     g.nh=g.items.filter(it=>it.held).length;
   });
+  let flat=[];
   if(_rbSort==='stage')groups.sort((a,b)=>a.o-b.o||a.title.localeCompare(b.title,'ko'));
-  else{   // 로스팅 날짜 기준 (원두 고르기 창과 같은 규칙): 묶음은 가장 최근(오래된 순이면 가장 오래된) 날짜로, 묶음 안 배치도 같은 방향
+  else{   // 배치 하나하나를 볶은 날짜순으로 (묶지 않음). 날짜 없는 건 맨 뒤
     const dir=_rbSort==='old'?1:-1;
-    groups.forEach(g=>{g.items.sort((a,b)=>{const x=a.date||'',y=b.date||'';if(!x!==!y)return x?-1:1;return dir*x.localeCompare(y)||dir*((+a.rec.batch_no||0)-(+b.rec.batch_no||0));});
-      const ds=g.items.map(i=>i.date||'').filter(Boolean);g.dk=dir<0?ds.reduce((a,b)=>a>b?a:b,''):ds.reduce((a,b)=>a<b?a:b,ds[0]||'');});
-    groups.sort((a,b)=>{if(!a.dk!==!b.dk)return a.dk?-1:1;return dir*a.dk.localeCompare(b.dk);});
+    flat=list.slice().sort((a,b)=>{const x=a.date||'',y=b.date||'';if(!x!==!y)return x?-1:1;return dir*x.localeCompare(y)||dir*((+a.rec.batch_no||0)-(+b.rec.batch_no||0));});
   }
   const S=stockSummary();
   const fc=(k,l)=>`<div class="fc ${_rbFilter===k?'on':''}" onclick="_rbFilter='${k}';renderRoastedBeans()">${l}</div>`;
   const kc=(k,l)=>`<div class="fc ${_rbKind===k?'on':''}" onclick="_rbKind='${k}';renderRoastedBeans()">${l}</div>`;
   const oc=(k,l)=>`<div class="fc ${_rbOS===k?'on':''}" data-k="${rbEsc(k)}" onclick="_rbOS=this.dataset.k;renderRoastedBeans()">${rbEsc(l)}</div>`;
-  const nHeld=all.filter(i=>i.held).length;
+  const nHeld=all.filter(i=>i.held&&!i.frozen).length;
   el.innerHTML=`<div class="sh"><div class="stl">원두 목록</div><div class="sh-btns"><button class="btn2 ps-open" onclick="openPasteReg('roasted')">📥 붙여넣기로 등록</button><button class="btn btn-sm" onclick="openRbForm()">+ 원두 등록</button></div></div>
-    <div class="rb-sum">마시는 중 <b>${nHeld}개</b> · 🔥 내 로스팅 ${S.ownKinds}종 ≈ ${fmtWeight(S.ownG)} · 🛒 산 원두 ${S.boughtKinds}종 ≈ ${fmtWeight(S.boughtG)}${S.frozenG?` · 🧊 냉동 ≈ ${fmtWeight(S.frozenG)}`:''}</div>
+    <div class="rb-sum">마시는 중 <b>${nHeld}개</b> · 🔥 내 로스팅 ${S.ownKinds}종 ≈ ${fmtWeight(S.ownG)} · 🛒 산 원두 ${S.boughtKinds}종 ≈ ${fmtWeight(S.boughtG)}</div>
     <input class="search" placeholder="원두 · 로스터리 · 원산지 · 컵노트 검색..." value="${rbEsc(_rbSearch)}" oninput="_rbSearch=this.value;renderRoastedBeans();const i=document.querySelector('#rbRoot .search');i.focus();i.setSelectionRange(i.value.length,i.value.length)">
     <div class="filters">${fc('on','마시는 중')}${fc('done','다 마심·나눔')}${fc('all','전체')}</div>
     <div class="filters">${[['new','로스팅 최신순'],['old','오래된 순'],['stage','숙성 단계순']].map(([k,l])=>`<div class="fc ${_rbSort===k?'on':''}" onclick="_rbSort='${k}';renderRoastedBeans()">${l}</div>`).join('')}</div>
-    <div class="filters">${kc('all','모두')}${kc('own','🔥 내 로스팅')}${kc('bought','🛒 산 원두')}${kc('frozen','🧊 냉동')}</div>
+    <div class="filters">${kc('all','모두')}${kc('own','🔥 내 로스팅')}${kc('bought','🛒 산 원두')}</div>
     <div class="filters">${(origins.length||shops.length)?`<div class="frow">${oc('','전체')}${origins.map(o=>oc('origin:'+o,o)).join('')}</div>${shops.length?`<div class="frow">${shops.map(s=>oc('shop:'+s,s)).join('')}</div>`:''}`:''}</div>
-    <div class="rbg-list">${groups.map(rbGroupHtml).join('')||
+    <div class="rbg-list">${(flatMode?(flat.length?`<div class="rbg flat">${flat.map(it=>rbItemHtml(it,true)).join('')}</div>`:''):groups.map(rbGroupHtml).join(''))||
       `<div class="empty"><div class="empty-icon">🫘</div><div class="empty-text">${all.length?'맞는 원두가 없어요':'산 원두를 등록하거나 로스팅을 저장해 보세요'}</div></div>`}</div>`;
 }
 function rbGroupHtml(g){
@@ -151,15 +159,17 @@ function rbGroupHtml(g){
       ${g.notes?`<div class="rbg-n">🍑 ${rbEsc(g.notes)}</div>`:''}</div>
     ${g.items.map(rbItemHtml).join('')}</div>`;
 }
-function rbItemHtml(it){
+function rbItemHtml(it,flat){
   const own=it.kind==='own',r=it.rec,s=it.s;
   const cups=(db.dailycups||[]).filter(c=>c.bean_info&&(own?c.bean_info.roast_id===r.id:c.bean_info.rb_id===r.id));
   const avg=cups.length?(cups.reduce((a,c)=>a+(+c.stars||0),0)/cups.length).toFixed(1):'';
   const md=d=>d?(+d.slice(5,7))+'/'+(+d.slice(8,10)):'';
-  const head=own?[md(it.date)||'날짜 없음',r.batch_no?r.batch_no+'번':'',roastZone(r)].filter(Boolean).join(' · '):(md(it.date)||'날짜 없음')+' 로스팅';   // "11/10 · 3번 · 미디엄"
+  const head=flat
+    ?(own?roastAlias(r)+' '+(md(it.date)||'날짜 없음')+(r.batch_no?' · '+r.batch_no+'번':''):rbAlias(r)+' · '+(md(it.date)||'날짜 없음')+' 로스팅')   // 묶음 없이 보일 땐 원두 이름이 맨 앞
+    :own?[md(it.date)||'날짜 없음',r.batch_no?r.batch_no+'번':'',roastZone(r)].filter(Boolean).join(' · '):(md(it.date)||'날짜 없음')+' 로스팅';   // "11/10 · 3번 · 미디엄"
   const remain=it.held?(own?ownRemainG(r):boughtRemainG(r)):0;
   const metaH=own
-    ?[roastDescHtml(r,false),r.mode?rbEsc('모드 '+r.mode):'',r.input_g&&r.output_g?rbEsc(`${r.input_g}→${r.output_g}g`):'',cups.length?rbEsc(`${cups.length}잔 ★${avg}`):'',rbEsc(giftText(r)),it.held?rbEsc(`잔량 ≈ ${remain}g`):''].filter(Boolean).join(' · ')
+    ?[roastDescHtml(r,!!flat),r.mode?rbEsc('모드 '+r.mode):'',r.input_g&&r.output_g?rbEsc(`${r.input_g}→${r.output_g}g`):'',cups.length?rbEsc(`${cups.length}잔 ★${avg}`):'',rbEsc(giftText(r)),it.held?rbEsc(`잔량 ≈ ${remain}g`):''].filter(Boolean).join(' · ')
     :[r.weight_g?r.weight_g+'g':'',r.price?Number(r.price).toLocaleString()+'원':'',r.buy_date?'구매 '+md(r.buy_date):'',cups.length?`${cups.length}잔 ★${avg}`:'',giftText(r),it.held?`잔량 ≈ ${remain}g`:''].filter(Boolean).map(rbEsc).join(' · ');
   const stBadge=!it.held?`<span class="rbi-st off">${own&&it.state==='gift'?'🎁 나눔':'다 마심'}</span>`
     :it.frozen?`<span class="rbi-st frz">${rbEsc((frozenText(r).replace(/ · .*$/,'')||'🧊 냉동')+(s.age!=null?' · '+s.age+'일째':''))}</span>`

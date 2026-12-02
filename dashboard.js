@@ -101,8 +101,9 @@ function renderDash(){
   const sumCard=SS?`<div class="dash-card"><div class="dash-t">📊 한눈에 보기 <span>무게는 대략이에요</span></div>
     <div class="sum-grid">
       <div class="sum-i"><div class="sum-l">🫘 생두 재고</div><div class="sum-v">${fmtWeight(SS.greenG)}</div><div class="sum-s">${SS.greenKinds}종${SS.greenUnknown?` · 구매량 없는 ${SS.greenUnknown}종 제외`:''}</div></div>
-      <div class="sum-i"><div class="sum-l">☕ 마시는 원두</div><div class="sum-v">${fmtWeight(SS.ownG+SS.boughtG)}</div><div class="sum-s">${SS.ownKinds+SS.boughtKinds}종${SS.frozenG?` · 🧊 ${fmtWeight(SS.frozenG)}`:''}</div></div>
       <div class="sum-i"><div class="sum-l">🔥 총 로스팅</div><div class="sum-v">${SS.roastCount}회</div><div class="sum-s">생두 ${fmtWeight(SS.inputG)} 투입</div></div>
+      <div class="sum-i"><div class="sum-l">☕ 마시는 원두</div><div class="sum-v">${fmtWeight(SS.ownG+SS.boughtG)}</div><div class="sum-s">${SS.ownKinds+SS.boughtKinds}종 · 냉동 제외</div></div>
+      <div class="sum-i frz" onclick="dashGoTab('freezer')"><div class="sum-l">🧊 냉동고 ▸</div><div class="sum-v">${fmtWeight(SS.frozenG)}</div><div class="sum-s">${SS.frozenBags}봉 · ${SS.frozenKinds}종</div></div>
     </div>
     <div class="dash-line">🔥 내가 로스팅한 원두 <b>${SS.ownKinds}종</b> · ${SS.ownBatches}배치 · ≈ ${fmtWeight(SS.ownG)}</div>
     <div class="dash-line">🛒 산 원두 <b>${SS.boughtKinds}종</b>${SS.boughtItems!==SS.boughtKinds?` · ${SS.boughtItems}봉지`:''} · ≈ ${fmtWeight(SS.boughtG)}</div></div>`:'';
@@ -150,14 +151,14 @@ function renderDash(){
   }).filter(Boolean);
   // 🧊 냉동 중인 배치 (잊지 않게 따로 표시, 누르면 바로 기록)
   const frz=[];
-  roasts.forEach(r=>{if(r.frozen&&roastHeld(r)){const bean=beanOfRoast(r);frz.push({label:roastAlias(r),rd:r.date,click:`openDailyCupRoast('${r.id}')`,g:r.frozen_g,q:frozenLeft(r)});}});
-  (db.roasted_beans||[]).forEach(b=>{if(b.frozen&&b.status!=='다 마심')frz.push({label:rbAlias(b),rd:b.roast_date,click:`openDailyCupRb('${b.id}')`,g:b.frozen_g,q:frozenLeft(b)});});
+  roasts.forEach(r=>{if(r.frozen&&roastHeld(r)){const bean=beanOfRoast(r);frz.push({label:roastAlias(r),rd:r.date,click:`dashGoTab('freezer')`,g:frozenWeightG(r),q:frozenLeft(r)});}});
+  (db.roasted_beans||[]).forEach(b=>{if(b.frozen&&b.status!=='다 마심')frz.push({label:rbAlias(b),rd:b.roast_date,click:`dashGoTab('freezer')`,g:frozenWeightG(b),q:frozenLeft(b)});});
   // 같은 생두의 냉동 배치는 한 칩으로 묶음: "에티오피아 합타무 · 11/4~11/10분 · 6배치 · 15g×24"
   const frzG={};
   frz.forEach(x=>{const k=x.label;const g=frzG[k]=frzG[k]||{label:x.label,n:0,from:x.rd||'',to:x.rd||'',bags:0,gs:new Set(),click:x.click};
-    g.n++;if((x.rd||'')<g.from)g.from=x.rd||'';if((x.rd||'')>g.to)g.to=x.rd||'';if(+x.q)g.bags+=+x.q;if(x.g)g.gs.add(x.g);});
+    g.n++;if((x.rd||'')<g.from)g.from=x.rd||'';if((x.rd||'')>g.to)g.to=x.rd||'';if(+x.q)g.bags+=+x.q;if(x.g!=null)g.g=(g.g||0)+x.g;});
   const frzList=Object.values(frzG).sort((a,b)=>(a.from||'').localeCompare(b.from||''));
-  const frzHtml=frzList.length?`<div class="dash-sub">🧊 냉동 중 ${frzList.length}종 <span style="font-weight:400">· 누르면 바로 기록</span></div><div class="dash-chips">${frzList.map(g=>`<span style="cursor:pointer" onclick="${g.click}">${dashEsc(g.label)} · ${g.from===g.to?dashMD(g.from):dashMD(g.from)+'~'+dashMD(g.to)}분${g.n>1?' · '+g.n+'배치':''}${g.bags?' · '+(g.gs.size===1?[...g.gs][0]+'g':'')+'×'+g.bags:''}</span>`).join('')}</div>`:'';
+  const frzHtml=frzList.length?`<div class="dash-sub">🧊 냉동 중 ${frzList.length}종 <span style="font-weight:400">· 누르면 냉동고로</span></div><div class="dash-chips">${frzList.map(g=>`<span style="cursor:pointer" onclick="${g.click}">${dashEsc(g.label)} · ${g.from===g.to?dashMD(g.from):dashMD(g.from)+'~'+dashMD(g.to)}분${g.n>1?' · '+g.n+'배치':''}${g.bags?' · '+g.bags+'봉'+(g.g?' · '+fmtG1(g.g)+'g':''):''}</span>`).join('')}</div>`:'';
   const LIM=typeof DC_REC_N==='number'?DC_REC_N:8,shown=_dashMore?rows:rows.slice(0,LIM);
   const beanCard=`<div class="dash-card" id="dashNow"><div class="dash-t">🫘 지금 마실 원두 <span>누르면 그 배치로 바로 기록 · 🧊 맛있게 마신 원두</span></div>
     <div class="dash-legend"><span style="color:#7ed6a5">● 최적기</span><span style="color:var(--amber)">● 최적기 전</span><span style="color:var(--muted2)">● 최적기 후</span><span style="color:#e8a05a">● 끝나감</span><span style="color:var(--coral)">● 지남</span></div>

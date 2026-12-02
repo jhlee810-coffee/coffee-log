@@ -21,7 +21,9 @@ function setRoastState(id,v){
 /* ── 냉동 소포장 (2026-11-12, 같은 날 개편) ──
    진공·냉동은 "남은 양 전체"를 g씩 소분해 봉지로 얼림. 배치(로스팅 기록·산 원두)에 아래를 적음:
    frozen = 냉동한 날(화면엔 안 보임. 숙성이 멈춘 걸로 계산하고, 한 잔 기록에 표시를 남기는 데만 씀)
-   frozen_g = 한 봉지 g, frozen_qty = 처음 봉지 수, frozen_last = 마지막 봉지 g(자투리를 합친 경우만)
+   frozen_g = 꽉 찬 한 봉지 g, frozen_qty = 처음 봉지 수(자투리 봉지 포함), frozen_last = 자투리(마지막) 봉지 g — 2026-12-02부터 자투리는 마지막 봉지에 합치지 않고
+   별도 봉지 1개로 둠(예: 20g×2 + 14.5g → qty 3, last 14.5). 옛 기록(자투리를 마지막 봉지에 합친 것)도 같은 구조라 그대로 읽힘. 무게는 소수점 첫째 자리까지.
+   봉지 구성(frozenBags): 마신 봉지는 꽉 찬 봉지부터 줄어든다고 보고, 자투리 봉지가 마지막에 남는다고 가정
    꺼내서 마신 봉지 수는 "그 배치로 저장한 커피 한 잔 기록 중 냉동 표시가 붙은 것"을 세서 계산(frozenLeft) → 기록을 고치거나 지우면 같이 맞춰짐.
    0봉이 되면 냉동 표시가 자동으로 풀림. 수량이 안 맞으면 openFrozenEdit 에서 직접 고침.
    보유 상태(stock_state)는 그대로라 "다 마심"이 아님. */
@@ -47,21 +49,29 @@ function frozenRefresh(){
   try{renderDash();}catch(e){}
   try{if(typeof renderDailyCup==='function'&&document.getElementById('tab-dailycup').classList.contains('on'))dcRerender();}catch(e){}
 }
+const fmtG1=v=>{const n=parseFloat(v);return isNaN(n)?'':String(+n.toFixed(1));};   // 무게는 소수점 첫째 자리까지 (20 → "20", 14.5 → "14.5")
 function setFrozen(kind,id,on,info){
   const rec=frozenRec(kind,id);if(!rec)return false;
   if(on===undefined)on=!rec.frozen;
-  if(on){rec.frozen=today();if(info&&info.g)rec.frozen_g=String(info.g);if(info&&info.qty)rec.frozen_qty=String(info.qty);
-    if(info&&info.last&&+info.last!==+info.g)rec.frozen_last=String(info.last);else delete rec.frozen_last;}
+  if(on){rec.frozen=today();if(info&&info.g)rec.frozen_g=fmtG1(info.g);if(info&&info.qty)rec.frozen_qty=String(info.qty);
+    if(info&&+info.last>0)rec.frozen_last=fmtG1(info.last);else delete rec.frozen_last;}
   else{delete rec.frozen;delete rec.frozen_g;delete rec.frozen_qty;delete rec.frozen_last;}
   saveDB();frozenRefresh();
   return true;
 }
-function frozenText(rec){   // "🧊 냉동 3봉 · 20g" / 처음 상태면 "20g×2 + 32g"
+/* 남은 냉동 봉지 구성 {fullLeft, fullG, lastLeft, lastG, left} — 수량 없이 얼린 옛 기록은 null */
+function frozenBags(rec){
+  const n=+(rec&&rec.frozen_qty)||0;if(!rec||!rec.frozen||!(n>0))return null;
+  const lastG=parseFloat(rec.frozen_last)||0,hasLast=lastG>0,nFull=n-(hasLast?1:0),d=frozenDrunk(rec);
+  const fullLeft=Math.max(0,nFull-d),lastLeft=hasLast&&d<=nFull?1:0;
+  return {fullLeft,fullG:parseFloat(rec.frozen_g)||0,lastLeft,lastG,left:fullLeft+lastLeft};
+}
+function frozenWeightG(rec){const B=frozenBags(rec);return B?+(B.fullLeft*B.fullG+B.lastLeft*B.lastG).toFixed(1):null;}   // 남은 냉동 봉지 무게 합
+function frozenText(rec){   // "🧊 냉동 3봉 · 20g×2 + 14.5g×1"
   if(!rec||!rec.frozen)return '';
-  const left=frozenLeft(rec),g=rec.frozen_g,last=rec.frozen_last,n=+rec.frozen_qty||0;
-  if(left==null)return '🧊 냉동 중';
-  const comp=(left===n&&last&&n>1)?` · ${g}g×${n-1} + ${last}g`:(left===n&&last?` · ${last}g`:(g?` · ${g}g`:''));
-  return `🧊 냉동 ${left}봉${comp}`;
+  const B=frozenBags(rec);if(!B)return '🧊 냉동 중';
+  const parts=[];if(B.fullLeft>0)parts.push(`${fmtG1(B.fullG)}g×${B.fullLeft}`);if(B.lastLeft>0)parts.push(`${fmtG1(B.lastG)}g×1`);
+  return `🧊 냉동 ${B.left}봉`+(parts.length?' · '+parts.join(' + '):'');
 }
 /* 커피 한 잔을 새로 저장한 뒤 부름: 냉동 배치의 봉지가 다 떨어졌으면 냉동 표시를 자동으로 풀어 줌 */
 function frozenAfterCup(sel){
@@ -74,38 +84,50 @@ function frozenAfterCup(sel){
     else if(left>0&&typeof lbToast==='function')lbToast(`🧊 냉동 ${left}봉 남았어요`);
   }catch(e){}
 }
-/* 냉동 수량 고치기 (기록과 안 맞을 때) */
+/* 냉동 수량 고치기 (기록과 안 맞을 때): 한 봉지 g · 꽉 찬 봉지 수 · 자투리 g(−1/−0.1/+0.1/+1 버튼) */
+let _fz=null;
 function openFrozenEdit(kind,id){
   const rec=frozenRec(kind,id);if(!rec||!rec.frozen)return;
+  const B=frozenBags(rec);
+  _fz={kind,id,g:B?B.fullG||parseFloat(rec.frozen_g)||'':parseFloat(rec.frozen_g)||'',full:B?B.fullLeft:'',rem:B&&B.lastLeft?B.lastG:0};
   let mo=document.getElementById('moFrz');
   if(!mo){mo=document.createElement('div');mo.className='mo';mo.id='moFrz';mo.innerHTML='<div class="mbox" id="frzBody"></div>';document.body.appendChild(mo);}
-  const left=frozenLeft(rec),name=rec.bean_name||rec.name||'';
-  const esc=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-  document.getElementById('frzBody').innerHTML=`<div class="mtitle">🧊 냉동 수정 · ${esc(name)}</div>
-    <div class="lb-opts"><div><div class="lb-l">남은 봉지</div><div class="lb-step"><button onclick="fzStep(-1)">−</button><input id="fzLeft" type="number" inputmode="numeric" min="0" value="${left==null?'':left}" placeholder="수"><button onclick="fzStep(1)">+</button></div></div>
-      <div><div class="lb-l">한 봉지 g</div><div class="lb-step" style="grid-template-columns:1fr"><input id="fzG" type="number" inputmode="decimal" value="${esc(rec.frozen_g||'')}" placeholder="g"></div></div></div>
-    <div class="lb-frz" style="margin-bottom:10px">한 잔 기록을 저장하면 남은 봉지가 자동으로 1씩 줄어요. 숫자가 안 맞으면 여기서 고치세요. 0으로 저장하면 냉동이 풀려요.</div>
-    <div class="fa" style="flex-wrap:wrap"><button class="btn2" onclick="closeMo('moFrz')">닫기</button>
-      <button class="btn2" onclick="fzReprint('${kind}','${id}')">🏷 라벨 다시</button>
-      <button class="btn2" onclick="fzRelease('${kind}','${id}')">냉동 해제</button>
-      <button class="btn btn-sm" onclick="fzSave('${kind}','${id}')">저장</button></div>`;
+  fzRender();
   if(typeof lbOpenMo==='function')lbOpenMo('moFrz');else openMo('moFrz');
 }
-function fzStep(d){const i=document.getElementById('fzLeft');if(i)i.value=Math.max(0,(parseInt(i.value)||0)+d);}
+function fzRender(){
+  const f=_fz,rec=frozenRec(f.kind,f.id);if(!rec)return;
+  const name=rec.bean_name||rec.name||'',esc=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const full=f.full===''?0:f.full,tot=+(full*(parseFloat(f.g)||0)+(f.rem||0)).toFixed(1);
+  document.getElementById('frzBody').innerHTML=`<div class="mtitle">🧊 냉동 수정 · ${esc(name)}</div>
+    <div class="lb-l">한 봉지 g</div><div class="lb-step lb-one"><input id="fzG" type="number" inputmode="decimal" step="0.1" value="${esc(f.g)}" placeholder="g" onchange="_fz.g=this.value;fzRender()"></div>
+    <div class="lb-l" style="margin-top:8px">꽉 찬 봉지 수</div><div class="lb-step"><button onclick="fzFull(-1)">−</button><input id="fzFull" type="number" inputmode="numeric" min="0" value="${f.full}" placeholder="수" onchange="_fz.full=Math.max(0,parseInt(this.value)||0);fzRender()"><button onclick="fzFull(1)">+</button></div>
+    <div class="lb-l" style="margin-top:8px">자투리 g <span>— 0이면 자투리 봉지 없음</span></div>
+    <div class="lb-rem"><button onclick="fzRem(-1)">−1</button><button onclick="fzRem(-0.1)">−0.1</button><div class="lb-remv">${fmtG1(f.rem||0)||0}g</div><button onclick="fzRem(0.1)">+0.1</button><button onclick="fzRem(1)">+1</button></div>
+    <div class="lb-sum">${full>0?fmtG1(f.g)+'g×'+full:''}${full>0&&f.rem>0?' + ':''}${f.rem>0?fmtG1(f.rem)+'g':''}${full>0||f.rem>0?`${full>0?' = '+fmtG1(tot)+'g':''} · 총 ${full+(f.rem>0?1:0)}봉`:'봉지를 넣어 주세요'}</div>
+    <div class="lb-frz" style="margin-bottom:10px">한 잔 기록을 저장하면 남은 봉지가 자동으로 1씩 줄어요(꽉 찬 봉지부터). 숫자가 안 맞으면 여기서 고치세요. 모두 0으로 저장하면 냉동이 풀려요.</div>
+    <div class="fa" style="flex-wrap:wrap"><button class="btn2" onclick="closeMo('moFrz')">닫기</button>
+      <button class="btn2" onclick="fzReprint('${f.kind}','${f.id}')">🏷 라벨 다시</button>
+      <button class="btn2" onclick="fzRelease('${f.kind}','${f.id}')">냉동 해제</button>
+      <button class="btn btn-sm" onclick="fzSave('${f.kind}','${f.id}')">저장</button></div>`;
+}
+function fzFull(d){_fz.full=Math.max(0,(parseInt(_fz.full)||0)+d);fzRender();}
+function fzRem(d){_fz.rem=Math.max(0,+((_fz.rem||0)+d).toFixed(1));fzRender();}
 function fzSave(kind,id){
-  const rec=frozenRec(kind,id);if(!rec)return;
-  const L=parseInt(document.getElementById('fzLeft').value),g=parseFloat(document.getElementById('fzG').value);
-  if(isNaN(L)||L<0){alert('남은 봉지 수를 넣어 주세요.');return;}
-  if(g>0)rec.frozen_g=String(g);
+  const rec=frozenRec(kind,id);if(!rec||!_fz)return;
+  const g=parseFloat(_fz.g),full=parseInt(_fz.full)||0,rem=+(_fz.rem||0).toFixed(1),L=full+(rem>0?1:0);
+  if(full>0&&!(g>0)){alert('한 봉지 g를 넣어 주세요.');return;}
   if(L===0){closeMo('moFrz');setFrozen(kind,id,false);return;}
-  rec.frozen_qty=String(frozenDrunk(rec)+L);delete rec.frozen_last;   // 마신 만큼 더해 저장 → 남은 수가 입력값이 됨
+  if(g>0)rec.frozen_g=fmtG1(g);
+  rec.frozen_qty=String(frozenDrunk(rec)+L);   // 마신 만큼 더해 저장 → 남은 수가 입력값이 됨 (꽉 찬 봉지부터 마신 것으로 침)
+  if(rem>0)rec.frozen_last=fmtG1(rem);else delete rec.frozen_last;
   saveDB();closeMo('moFrz');frozenRefresh();
 }
 function fzRelease(kind,id){closeMo('moFrz');setFrozen(kind,id,false);}
 function fzReprint(kind,id){closeMo('moFrz');if(typeof lbVacOpen==='function')lbVacOpen(kind,id,'frz',true);}
 /* 나눔(일부) — 잔량에서 빼기 위한 기록. rec.gifts=[{d:날짜,g:총 g}] */
 function giftedG(rec){return ((rec&&rec.gifts)||[]).reduce((s,x)=>s+(parseFloat(x.g)||0),0);}
-function giftText(rec){const g=giftedG(rec);return g?`🎁 나눔 ${Math.round(g)}g`:'';}
+function giftText(rec){const g=giftedG(rec);return g?`🎁 나눔 ${fmtG1(g)}g`:'';}   // 소수점 첫째 자리까지
 /* 로스팅 기록 → 커피 한 잔 (이 배치가 골라진 상태로) */
 function roastToCup(id){
   const r=(db.roasts||[]).find(x=>x.id===id);if(!r)return;

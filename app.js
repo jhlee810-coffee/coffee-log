@@ -245,7 +245,7 @@ function showTab(name,el){
     }
     if(window.renderPlanBar){renderPlanBar();planCheckRemote();setTimeout(sizeTimerFrame,50);}
   }
-  const fn={dash:renderDash,beans:renderBeans,roasts:renderRoasts,brewing:renderBrewing,wishlist:renderWishlist,cupping:renderCupping,dailycup:typeof renderDailyCup==='function'?renderDailyCup:null,roasted:typeof renderRoastedBeans==='function'?renderRoastedBeans:null,easycup:typeof renderEasyCup==='function'?renderEasyCup:null};
+  const fn={dash:renderDash,beans:renderBeans,roasts:renderRoasts,brewing:renderBrewing,wishlist:renderWishlist,cupping:renderCupping,dailycup:typeof renderDailyCup==='function'?renderDailyCup:null,roasted:typeof renderRoastedBeans==='function'?renderRoastedBeans:null,easycup:typeof renderEasyCup==='function'?renderEasyCup:null,freezer:typeof renderFreezer==='function'?renderFreezer:null};
   if(fn[name]) fn[name]();
   if(window.updateRoastBar) updateRoastBar();
 }

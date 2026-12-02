@@ -490,53 +490,61 @@ async function lbRenderAll(){
   if(lbConnected()&&_lb.res.length){_lb.roll=await lbRollCheck([...new Set(_lb.jobs.map(j=>j.type))]);lbPreviewState();}
 }
 /* ── 소분 (진공·냉동 / 나눔) — 2026-11-12 ──
-   _lb.vac = {mode:'frz'|'gift', kind:'roast'|'rb', id, total(냉동할 총 g), g(한 봉지 g), qty(나눔 장수), all(나눔 전량), remain, norec(다시 출력만, 기록 안 함)} */
+   _lb.vac = {mode:'frz'|'gift', kind:'roast'|'rb', id, g(한 봉지 g), nfull(냉동: 꽉 찬 봉지 수, 0 가능), rem(냉동: 자투리 g, 0.1 단위), remEdited, qty(나눔 장수), all(나눔 전량), remain(앱이 추정한 남은 양, 0.1g), norec(다시 출력만, 기록 안 함)}
+   2026-12-02: 냉동은 총량을 입력받지 않음 — 한 봉지 g · 꽉 찬 봉지 수 · 자투리 g 를 넣으면 총량은 계산. 자투리(>0)는 마지막 봉지에 합치지 않고 별도 봉지·별도 라벨 1장. 무게는 소수점 첫째 자리까지 */
 const LB_FRZ_G=[10,12,15,17,18,20,25], LB_GIFT_G=[20,50,100,150,200];
 function lbVacRec(kind,id){return kind==='rb'?(typeof rbList==='function'?rbList():[]).find(x=>x.id===id):(db.roasts||[]).find(x=>x.id===id);}
-function lbVacPlan(v){   // 봉지 계획: 냉동은 floor(총량/g)봉, 자투리는 마지막 봉지에 합침 (예: 72g, 20g → 20g×2 + 32g×1)
+const lbR1=x=>+(+x||0).toFixed(1);
+function lbVacRemStart(v){return Math.max(0,lbR1(v.remain-v.g*v.nfull));}   // 자투리 시작값 = 앱이 추정한 남은 양 − 한 봉지 g × 봉지 수 (0.1g 단위, 0보다 작으면 0)
+function lbVacPlan(v){   // 봉지 계획. 냉동: 꽉 찬 봉지 nfull개 + 자투리 1봉(>0일 때) / 나눔: 한 봉지 g × 장수
   if(v.mode==='frz'){
-    const t=Math.max(0,Math.round(+v.total||0)),g=+v.g||15;
-    if(!t)return {bags:[],n:0,total:0,g};
-    const n=Math.max(1,Math.floor(t/g)),last=t-g*(n-1);
-    const bags=last===g?[{g,qty:n}]:(n>1?[{g,qty:n-1},{g:last,qty:1}]:[{g:last,qty:1}]);
-    return {bags,n,total:t,g,last};
+    const g=lbR1(v.g)||15,n=Math.max(0,Math.floor(+v.nfull||0)),rem=Math.max(0,lbR1(v.rem));
+    const bags=[];if(n>0)bags.push({g,qty:n});if(rem>0)bags.push({g:rem,qty:1});
+    return {bags,n:n+(rem>0?1:0),total:lbR1(n*g+rem),g,nfull:n,rem};
   }
-  if(v.all){const g=Math.round(v.remain)||0;return {bags:g?[{g,qty:1}]:[],n:g?1:0,total:g,g};}
-  const g=Math.round(+v.g)||0,q=Math.max(1,+v.qty||1);
-  return {bags:g?[{g,qty:q}]:[],n:g?q:0,total:g*q,g};
+  if(v.all){const g=lbR1(v.remain);return {bags:g?[{g,qty:1}]:[],n:g?1:0,total:g,g};}
+  const g=lbR1(v.g),q=Math.max(1,+v.qty||1);
+  return {bags:g?[{g,qty:q}]:[],n:g?q:0,total:lbR1(g*q),g};
 }
 function lbVacJobs(v){
   const rec=lbVacRec(v.kind,v.id);if(!rec)return [];
-  return lbVacPlan(v).bags.map(x=>({type:v.kind==='rb'?'vacb':'vac',d:v.kind==='rb'?lbVacRbData(rec,x.g):lbVacRoastData(rec,x.g),qty:x.qty}));
+  return lbVacPlan(v).bags.map(x=>({type:v.kind==='rb'?'vacb':'vac',d:v.kind==='rb'?lbVacRbData(rec,fmtG1(x.g)):lbVacRoastData(rec,fmtG1(x.g)),qty:x.qty}));
 }
 function lbVacSumText(v){
-  const pl=lbVacPlan(v),rem=Math.round(v.remain);
-  const desc=pl.bags.map(b=>`${b.g}g × ${b.qty}봉`).join(' + ');
-  if(v.mode==='frz')return pl.n?`${desc} → 총 ${pl.n}봉 · ${pl.total}g<br><span>출력하면 이 배치를 <b>🧊 냉동 ${pl.n}봉</b>으로 기록해요${pl.bags.length>1?' (자투리는 마지막 봉지에 합침)':''}</span>`:'냉동할 양을 넣어 주세요';
-  const left=rem-pl.total;
-  return pl.n?`나눔 ${pl.total}g (${desc}) → 남는 양 ≈ ${Math.max(0,left)}g${pl.total>rem?`<br><span class="lb-bad">⚠ 남은 양(${rem}g)보다 많아요</span>`:''}<br><span>출력하면 ${v.all?(v.kind==='roast'?'이 배치를 <b>🎁 나눔</b>으로 정리해요':'이 원두를 <b>다 마심</b>으로 정리해요'):'나눔 기록이 남고 남은 양에서 빠져요'}</span>`:'나눔 g를 골라 주세요';
+  const pl=lbVacPlan(v),rem=lbR1(v.remain);
+  if(v.mode==='frz'){
+    if(!pl.n)return '봉지를 넣어 주세요 (꽉 찬 봉지 수나 자투리 g)';
+    const parts=[];if(pl.nfull>0)parts.push(`${fmtG1(pl.g)}g×${pl.nfull}`);if(pl.rem>0)parts.push(`${fmtG1(pl.rem)}g`);
+    return `${parts.join(' + ')}${pl.nfull>0?' = '+fmtG1(pl.total)+'g':''} · 총 ${pl.n}봉<br><span>출력하면 이 배치를 <b>🧊 냉동 ${pl.n}봉</b>으로 기록해요${pl.rem>0?' (자투리 '+fmtG1(pl.rem)+'g은 별도 봉지·라벨 1장)':''}</span>`;
+  }
+  const desc=pl.bags.map(b=>`${fmtG1(b.g)}g × ${b.qty}봉`).join(' + '),left=lbR1(rem-pl.total);
+  return pl.n?`나눔 ${fmtG1(pl.total)}g (${desc}) → 남는 양 ≈ ${fmtG1(Math.max(0,left))}g${pl.total>rem?`<br><span class="lb-bad">⚠ 남은 양(${fmtG1(rem)}g)보다 많아요</span>`:''}<br><span>출력하면 ${v.all?(v.kind==='roast'?'이 배치를 <b>🎁 나눔</b>으로 정리해요':'이 원두를 <b>다 마심</b>으로 정리해요'):'나눔 기록이 남고 남은 양에서 빠져요'}</span>`:'나눔 g를 골라 주세요';
 }
 function lbVacOptsHtml(v){
   const chips=(list,sel,fn)=>list.map(g=>`<button class="${sel===g?'on':''}" onclick="${fn}(${g})">${g}g</button>`).join('');
-  if(v.mode==='frz')return `<div class="lb-l">냉동할 양 (g) <span>— 기본은 남은 양 전체 (≈${Math.round(v.remain)}g)</span></div>
-    <div class="lb-step lb-one"><input id="lbTot" type="number" inputmode="decimal" value="${v.total}" onchange="lbVacSet('total',this.value)"></div>
-    <div class="lb-l" style="margin-top:8px">한 봉지 g</div><div class="lb-chips">${chips(LB_FRZ_G,v.g,"lbVacG")}</div>
+  if(v.mode==='frz')return `<div class="lb-l">한 봉지 g</div><div class="lb-chips">${chips(LB_FRZ_G,v.g,"lbVacG")}</div>
+    <div class="lb-l" style="margin-top:10px">꽉 찬 봉지 수 <span>— 0개도 가능</span></div>
+    <div class="lb-step lb-big"><button onclick="lbVacSet('nfull',${v.nfull-1})">−</button><input id="lbNFull" type="number" inputmode="numeric" min="0" max="99" value="${v.nfull}" onchange="lbVacSet('nfull',this.value)"><button onclick="lbVacSet('nfull',${v.nfull+1})">+</button></div>
+    <div class="lb-l" style="margin-top:10px">자투리 g <span>— 앱 추정 남은 양 ≈ ${fmtG1(v.remain)||0}g</span></div>
+    <div class="lb-rem"><button onclick="lbVacSet('remd',-1)">−1</button><button onclick="lbVacSet('remd',-0.1)">−0.1</button><div class="lb-remv">${fmtG1(v.rem)||0}g</div><button onclick="lbVacSet('remd',0.1)">+0.1</button><button onclick="lbVacSet('remd',1)">+1</button></div>
     <div class="lb-sum">${lbVacSumText(v)}</div>`;
   return `<div class="lb-l">나눌 g <span>— 한 봉지</span></div>
-    <div class="lb-chips"><button class="${v.all?'on':''}" onclick="lbVacSet('all',1)">전량 (≈${Math.round(v.remain)}g)</button>${chips(LB_GIFT_G,v.all?0:v.g,"lbVacG")}</div>
-    <div class="lb-opts" style="margin-top:8px"><div><div class="lb-l">직접 입력 g</div><div class="lb-step lb-one"><input type="number" inputmode="decimal" value="${v.all?Math.round(v.remain):v.g}" ${v.all?'disabled':''} onchange="lbVacSet('g',this.value)"></div></div>
+    <div class="lb-chips"><button class="${v.all?'on':''}" onclick="lbVacSet('all',1)">전량 (≈${fmtG1(v.remain)||0}g)</button>${chips(LB_GIFT_G,v.all?0:v.g,"lbVacG")}</div>
+    <div class="lb-opts" style="margin-top:8px"><div><div class="lb-l">직접 입력 g</div><div class="lb-step lb-one"><input type="number" inputmode="decimal" step="0.1" value="${v.all?fmtG1(v.remain):v.g}" ${v.all?'disabled':''} onchange="lbVacSet('g',this.value)"></div></div>
       <div><div class="lb-l">장수</div><div class="lb-step"><button ${v.all?'disabled':''} onclick="lbVacSet('qty',${v.qty-1})">−</button><input id="lbQty" type="number" inputmode="numeric" min="1" max="99" value="${v.all?1:v.qty}" ${v.all?'disabled':''} onchange="lbVacSet('qty',this.value)"><button ${v.all?'disabled':''} onclick="lbVacSet('qty',${v.qty+1})">+</button></div></div></div>
     <div class="lb-sum">${lbVacSumText(v)}</div>`;
 }
 function lbVacG(g){lbVacSet('g',g);}
+let _lbVT=null;
 function lbVacSet(k,val){
   const v=_lb.vac;if(!v)return;
-  if(k==='total')v.total=Math.max(0,Math.round(+val)||0);
-  else if(k==='g'){const g=parseFloat(val);if(!(g>0))return;v.g=g;v.all=false;lbCfgSet(v.mode==='frz'?{vacG:g}:{giftG:g});}
+  if(k==='g'){const g=parseFloat(val);if(!(g>0))return;v.g=lbR1(g);v.all=false;lbCfgSet(v.mode==='frz'?{vacG:v.g}:{giftG:v.g});if(v.mode==='frz'&&!v.remEdited)v.rem=lbVacRemStart(v);}
+  else if(k==='nfull'){v.nfull=Math.max(0,Math.min(99,parseInt(val)||0));v.rem=lbVacRemStart(v);v.remEdited=false;}   // 봉지 수를 바꾸면 자투리 시작값도 다시 계산
+  else if(k==='remd'){v.rem=Math.max(0,lbR1((+v.rem||0)+(+val)));v.remEdited=true;}
   else if(k==='qty')v.qty=Math.max(1,Math.min(99,parseInt(val)||1));
   else if(k==='all')v.all=!v.all;
   const box=document.getElementById('lbVacBox');if(box)box.innerHTML=lbVacOptsHtml(v);
-  lbRenderAll();
+  clearTimeout(_lbVT);_lbVT=setTimeout(lbRenderAll,200);   // 버튼을 빨리 연타해도 라벨 그림은 멈춘 뒤 한 번만 다시 그림
 }
 /* 프린터 상태 줄 + 버튼 (연결·끊김·출력 중에 다시 그림) */
 function lbPreviewState(){
@@ -572,14 +580,14 @@ function lbApplyVac(){
   const v=_lb.vac;if(!v||!v.mode||v.norec)return '';
   const pl=lbVacPlan(v);if(!pl.n)return '';
   const rec=lbVacRec(v.kind,v.id);if(!rec)return '';
-  if(v.mode==='frz')return setFrozen(v.kind,v.id,true,{g:pl.g,qty:pl.n,last:pl.last})?`🧊 냉동 ${pl.n}봉으로 기록했어요`:'';
+  if(v.mode==='frz')return setFrozen(v.kind,v.id,true,{g:pl.g,qty:pl.n,last:pl.rem})?`🧊 냉동 ${pl.n}봉으로 기록했어요`:'';
   if(v.all){
     if(v.kind==='roast'){if(!rec.stock_state)setRoastState(v.id,'gift');}
-    else{(rec.gifts=rec.gifts||[]).push({d:today(),g:String(pl.total)});rec.status=typeof RB_STATUS_DONE!=='undefined'?RB_STATUS_DONE:'다 마심';saveDB();frozenRefresh();}
+    else{(rec.gifts=rec.gifts||[]).push({d:today(),g:fmtG1(pl.total)});rec.status=typeof RB_STATUS_DONE!=='undefined'?RB_STATUS_DONE:'다 마심';saveDB();frozenRefresh();}
     return '🎁 나눔으로 정리했어요';
   }
-  (rec.gifts=rec.gifts||[]).push({d:today(),g:String(pl.total)});saveDB();frozenRefresh();
-  return `🎁 나눔 ${pl.total}g 기록했어요`;
+  (rec.gifts=rec.gifts||[]).push({d:today(),g:fmtG1(pl.total)});saveDB();frozenRefresh();
+  return `🎁 나눔 ${fmtG1(pl.total)}g 기록했어요`;
 }
 function lbSaveImage(){
   if(!_lb.res.length)return;
@@ -620,9 +628,15 @@ function lbVacFrz(kind,id){const r=lbVacRec(kind,id);if(!r)return;if(r.frozen)op
 function lbVacOpen(kind,id,mode,norec){
   const r=lbVacRec(kind,id);if(!r)return;
   if(kind==='roast'&&r.stock_state==='gift'){alert('지인에게 나눈 배치라 소분 라벨은 필요 없어요.');return;}
-  const remain=kind==='rb'?boughtRemainG(r):ownRemainG(r),cfg=lbCfg();
+  const remain=kind==='rb'?boughtRemainG1(r):ownRemainG1(r),cfg=lbCfg();
   const g=mode==='frz'?(LB_FRZ_G.includes(+cfg.vacG)?+cfg.vacG:15):(+cfg.giftG>0?+cfg.giftG:50);
-  const v={mode,kind,id,remain,norec:!!norec,g,total:remain,qty:1,all:false};
+  const v={mode,kind,id,remain,norec:!!norec,g,qty:1,all:false,nfull:0,rem:0,remEdited:false};
+  if(mode==='frz'){
+    v.nfull=Math.max(0,Math.floor(remain/g));v.rem=lbVacRemStart(v);   // 처음엔 한 봉지 g로 나눈 봉지 수 + 남는 양
+    if(norec&&r.frozen&&+r.frozen_qty>0){   // 이미 냉동한 배치의 라벨 다시 출력: 처음 냉동한 구성 그대로
+      const lastG=parseFloat(r.frozen_last)||0;v.g=parseFloat(r.frozen_g)||g;v.nfull=Math.max(0,(+r.frozen_qty)-(lastG>0?1:0));v.rem=lastG;v.remEdited=true;
+    }
+  }
   const name=kind==='rb'?rbAlias(r):roastAlias(r);
   lbOpenPreview(`${mode==='frz'?'진공·냉동':'나눔'} 라벨 · ${name}`,lbVacJobs,v);
 }
