@@ -510,20 +510,21 @@ function migrate20261202(){
   db.migrations.push(MIGRATION_20261202);
   return info.length>0||true;
 }
-/* 2026-12-02: 케냐 이아가즈 AB(11/7 배치) 냉동 기록을 출력물 기준으로 — 20g×2 + 15g×1. 기록이 옛 값(20g×3, 자투리 없음)일 때만 바꿈 */
-const MIGRATION_20261202B='frozen-iagaz-print-20261202';
-function migrate20261202b(){
+/* 2026-12-02: 냉동 기록을 사용자가 알려 준 실제 구성에 맞춤 — 이아가즈 AB 20g×3(그대로), 예가체프(초르소) 20g×2 + 15g×1, 게뎁 단체 10g×1.
+   조건이 맞을 때만 바꿈: 예가체프가 옛 값(20g×2, 자투리 없음)이면 자투리 15g 봉지 추가(qty 3, last 15).
+   이아가즈는 잘못 넣었던 자투리 15g(이 정리의 앞 버전이 넣었을 수 있음)이 남아 있으면 지워 20g×3 으로 되돌림 */
+const MIGRATION_20261202C='frozen-actual-bags-20261202c';
+function migrate20261202c(){
   if(!db||!Array.isArray(db.roasts))return false;
   db.migrations=db.migrations||[];
-  if(db.migrations.includes(MIGRATION_20261202B))return false;
-  const r=db.roasts.find(x=>x.id==='mw5sbe60kcf');
-  let info={skipped:true};
-  if(r&&r.frozen&&String(r.frozen_g)==='20'&&String(r.frozen_qty)==='3'&&!r.frozen_last){
-    info={was:{g:r.frozen_g,qty:r.frozen_qty,last:r.frozen_last||''}};
-    r.frozen_last='15';   // 꽉 찬 20g 2봉 + 자투리 15g 1봉 (frozen_g 20, frozen_qty 3 은 그대로)
-  }
-  try{localStorage.setItem('fix20261202b_info',JSON.stringify(info));}catch(e){}
-  db.migrations.push(MIGRATION_20261202B);
+  if(db.migrations.includes(MIGRATION_20261202C))return false;
+  const info={};
+  const ia=db.roasts.find(x=>x.id==='mw5sbe60kcf');   // 케냐 이아가즈 AB 11/7
+  if(ia&&ia.frozen&&String(ia.frozen_g)==='20'&&String(ia.frozen_qty)==='3'&&String(ia.frozen_last||'')==='15'){info.iagaz={was:{last:ia.frozen_last}};delete ia.frozen_last;}
+  const ye=db.roasts.find(x=>x.id==='mw5srw2suj6');   // 에티오피아 예가체프 게뎁 초르소 11/7
+  if(ye&&ye.frozen&&String(ye.frozen_g)==='20'&&String(ye.frozen_qty)==='2'&&!ye.frozen_last){info.choreso={was:{g:ye.frozen_g,qty:ye.frozen_qty,last:''}};ye.frozen_qty='3';ye.frozen_last='15';}
+  try{localStorage.setItem('fix20261202c_info',JSON.stringify(info));}catch(e){}
+  db.migrations.push(MIGRATION_20261202C);
   return true;
 }
 function runDataFixes(){
@@ -543,7 +544,7 @@ function runDataFixes(){
   try{changed=migrate20261130b()||changed;}catch(e){console.warn('별칭 3개 정리 실패',e);}
   try{changed=migrate20261130c()||changed;}catch(e){console.warn('카구모 합치기 실패',e);}
   try{changed=migrate20261202()||changed;}catch(e){console.warn('냉동 표시 정리 실패',e);}
-  try{changed=migrate20261202b()||changed;}catch(e){console.warn('이아가즈 냉동 기록 정리 실패',e);}
+  try{changed=migrate20261202c()||changed;}catch(e){console.warn('냉동 기록 정리 실패',e);}
   try{changed=backfillRoastTimes()||changed;}catch(e){console.warn('로스팅 계산값 채우기 실패',e);}
   try{changed=reapplyRoastLevels()||changed;}catch(e){console.warn('로스팅 단계 다시 지정 실패',e);}
   try{changed=fixStockStatus()||changed;}catch(e){console.warn('재고 상태 정리 실패',e);}
