@@ -359,6 +359,7 @@ function dcScoreAll(t){
   t=t||((_dc&&_dc.date)||today());const recs=dcSortedRecords(),out=[];
   dcBatchChoices().forEach(c=>{
     const s=c.snap;if(c.held===false||!(s.roast_id||s.rb_id)||!s.roast_date)return;
+    if(s.frozen)return;   // 냉동 배치는 추천에서 제외 (2026-12-02) — 🧊 냉동고에서 봄. 원두 고르기 창에서는 그대로 고를 수 있음
     const fz=s.frozen||'',age=dcAgeOf(s,t);if(age==null||age<0)return;
     const remain=dcRemainG(s);if(remain!=null&&remain<DC_DOSE_G)return;
     const w=dcRestOf(s),st=restStage(age,w);
