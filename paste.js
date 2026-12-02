@@ -26,6 +26,8 @@ const PST_ALIAS={
   roastery:['로스터리','로스터','roastery'],
   roast_date:['로스팅날짜','로스팅일','로스팅일자','로스트일','roast_date'],
   level:['로스팅정도','배전도','로스트레벨','로스팅레벨','level'],
+  moisture:['수분율','수분','함수율','moisture'],   // 생두 (2026-12-02): 별도 줄이든 메모 안에 적든 읽어서 수분율·밀도 칸에 넣음
+  density:['밀도','density'],
 };
 const pstNormLabel=s=>String(s||'').toLowerCase().replace(/[\s_\-]/g,'');
 const PST_KEY=(()=>{const m={};Object.entries(PST_ALIAS).forEach(([k,l])=>l.forEach(a=>{m[pstNormLabel(a)]=k;}));return m;})();
@@ -44,7 +46,7 @@ const PST_EXAMPLE=`종류: 생두
 가격: 28000
 수량: 1000
 컵노트: 자몽, 블랙커런트, 흑설탕
-메모: 상품 페이지 기준
+메모: 상품 페이지 기준 · 수분율 10.5% · 밀도 725
 ---
 종류: 원두
 이름: …
@@ -55,6 +57,18 @@ const PST_EXAMPLE=`종류: 생두
 let _pst={step:'in',kind:'green',text:'',items:[],done:null};
 const pstEsc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
+/* ── 수분율·밀도 (생두) ──
+   "수분율: 10.5", 메모 안의 "수분율 10.5%", "수분 10.5", "밀도 725", "밀도: 725 g/L", "density 0.725 g/ml" 모두 읽음. 범위 밖 값(수분 3~20%, 밀도 400~1000 g/L)은 무시하고 경고 */
+function pstMoNum(v){const x=parseFloat(String(v==null?'':v).replace(/[^0-9.]/g,''));return x>=3&&x<=20?Math.round(x*10)/10:null;}
+function pstDeNum(v){let x=parseFloat(String(v==null?'':v).replace(/,/g,'').replace(/[^0-9.]/g,''));if(!(x>0))return null;if(x<5)x*=1000;return x>=400&&x<=1000?Math.round(x):null;}
+function pstMoistDens(text){   // 글 속에서 찾아 {mo,de,warn:[…]} (못 찾으면 null)
+  const t=String(text||''),out={mo:null,de:null,warn:[]};
+  let m=t.match(/(?:수분율|수분|함수율|moisture)\s*[:：=]?\s*(\d{1,2}(?:\.\d+)?)\s*%?/i);
+  if(m){const v=pstMoNum(m[1]);if(v!=null)out.mo=v;else out.warn.push(`수분율 "${m[1]}"은(는) 범위(3~20%)를 벗어나 넣지 않았어요`);}
+  m=t.match(/(?:밀도|density)\s*[:：=]?\s*(\d[\d,]*(?:\.\d+)?)\s*(g\s*\/\s*(?:ml|cm3|㎖)|g\s*\/\s*(?:l|ℓ|리터)|그램)?/i);
+  if(m){let raw=m[1].replace(/,/g,''),unit=String(m[2]||'').toLowerCase();if(/ml|cm3|㎖/.test(unit))raw=String(parseFloat(raw)*1000);const v=pstDeNum(raw);if(v!=null)out.de=v;else out.warn.push(`밀도 "${m[1]}"은(는) 범위(400~1000 g/L)를 벗어나 넣지 않았어요`);}
+  return (out.mo!=null||out.de!=null||out.warn.length)?out:null;
+}
 /* ── 값 읽기 ── */
 function pstNum(s){const m=String(s||'').replace(/,/g,'').match(/\d+(?:\.\d+)?/);return m?parseFloat(m[0]):0;}
 // 가격: kg당 원 ("28,000원", "28000", "2.8만원" → 28000)
@@ -133,8 +147,12 @@ function pstParseBlock(lines,defKind){
     name:(f.name||'').trim(),origin:f.origin||'',region:f.region||'',farm:f.farm||'',altitude:pstAlt(f.altitude),
     variety:pstList(f.variety),process:f.process||'',harvest:f.harvest||'',shop:f.shop||'',buy_date:date('buy_date'),
     price:pstPrice(f.price),qty:pstQty(f.qty),cup_notes:pstList(f.cup_notes),memo:f.memo||'',
-    roastery:f.roastery||'',roast_date:date('roast_date'),level:f.level||'',
+    roastery:f.roastery||'',roast_date:date('roast_date'),level:f.level||'',moisture:'',density:'',
   };
+  if(kind==='green'){   // 수분율·밀도: 별도 줄이 우선, 없으면 메모 글 속에서 찾음 (메모 글은 그대로 둠)
+    const md=pstMoistDens([f.moisture?'수분율 '+f.moisture:'',f.density?'밀도 '+f.density:'',f.memo||''].join(' · '));
+    if(md){if(md.mo!=null)v.moisture=String(md.mo);if(md.de!=null)v.density=String(md.de);md.warn.forEach(x=>parseWarns.push(x));}
+  }
   return {kind,f:v,ignored,parseWarns,dup:'auto'};
 }
 function pstParse(text,defKind){return pstSplitBlocks(text).map(b=>pstParseBlock(b,defKind)).filter(Boolean);}
@@ -151,9 +169,10 @@ function pstBuild(it){
   if(it.kind==='green'){
     const region=[f.region,f.farm].map(s=>String(s||'').trim()).filter(Boolean).join(' / ');   // 기존 표기 "지역 / 농장"
     const memo=[f.harvest?'수확연도: '+f.harvest.trim():'',String(f.memo||'').trim()].filter(Boolean).join(' · ');
+    const mo=pstMoNum(f.moisture),de=pstDeNum(f.density);
     const rec={id:pstUniqueId(''),name:f.name.trim(),origin:f.origin.trim(),region,variety,process:pstProcGreen(f.process),altitude:alt,
       shop:canonShop(pstPlain(f.shop)),price:kg?String(+(kg/10000).toFixed(2)):'',pay_amount:'',decaf:pstIsDecaf(it),rest_min:'',rest_max:'',
-      moisture:BEAN_MOISTURE_DEFAULT,moisture_set:false,density:BEAN_DENSITY_DEFAULT,density_set:false,
+      moisture:mo!=null?mo:BEAN_MOISTURE_DEFAULT,moisture_set:mo!=null,density:de!=null?de:BEAN_DENSITY_DEFAULT,density_set:de!=null,   // 읽은 값이 있으면 '입력함'
       stock_initial:g?String(g):'',stock_date:f.buy_date||'',status:'재고있음',cup_notes:cup,score_momos:'',score_wonderroom:''};
     if(memo)rec.memo=memo;
     return rec;
@@ -245,7 +264,7 @@ function pstCard(it,i){
   const fields=g
     ?[F('name','이름',{full:1,req:1}),F('origin','원산지'),F('region','지역'),F('farm','농장'),F('altitude','고도 (m)',{ph:'1700-1800'}),
       F('variety','품종'),F('process','가공'),F('harvest','수확연도'),F('shop','구매처'),F('buy_date','구매일',{date:1}),
-      F('price','가격 (원/kg)',{num:1}),F('qty','수량 (g)',{num:1}),F('cup_notes','컵노트',{full:1}),F('memo','메모',{full:1})]
+      F('price','가격 (원/kg)',{num:1}),F('qty','수량 (g)',{num:1}),F('moisture','수분율 (%)',{ph:'10.5'}),F('density','밀도 (g/L)',{num:1,ph:'725'}),F('cup_notes','컵노트',{full:1}),F('memo','메모',{full:1})]
     :[F('name','이름',{full:1,req:1}),F('roastery','로스터리',{req:1}),F('roast_date','로스팅날짜',{date:1,req:1}),F('level','로스팅정도'),F('process','가공'),
       F('origin','원산지'),F('region','지역'),F('farm','농장'),F('altitude','고도 (m)',{ph:'1700-1800'}),F('variety','품종'),F('harvest','수확연도'),
       F('buy_date','구매일',{date:1}),F('shop','구매처'),F('price','가격 (원, 구매한 금액)',{num:1}),F('qty','수량 (g)',{num:1}),F('cup_notes','컵노트',{full:1}),F('memo','메모',{full:1})];
@@ -280,7 +299,7 @@ function pstSumHtml(it){
   if(!it.f.name.trim())return '';
   const r=pstBuild(it);
   const parts=it.kind==='green'
-    ?[r.price?`${r.price}만원/kg`:'',r.stock_initial?`구매량 ${(+r.stock_initial).toLocaleString()}g`:'',r.process?`가공 ${r.process}`:'',r.altitude?`고도 ${r.altitude}m`:'',r.region?`지역 ${r.region}`:'']
+    ?[r.price?`${r.price}만원/kg`:'',r.stock_initial?`구매량 ${(+r.stock_initial).toLocaleString()}g`:'',r.process?`가공 ${r.process}`:'',r.altitude?`고도 ${r.altitude}m`:'',r.region?`지역 ${r.region}`:'',r.moisture_set?`수분율 ${r.moisture}%`:'',r.density_set?`밀도 ${r.density}g/L`:'']
     :[r.price?`가격 ${(+r.price).toLocaleString()}원`:'',r.decaf?'디카페인':'',r.weight_g?`${(+r.weight_g).toLocaleString()}g`:'',r.process?`가공 ${r.process}`:'',r.level?`정도 ${r.level}`:''];
   return '<b>저장될 값</b> · '+pstEsc(parts.filter(Boolean).join(' · ')||'—')+(r.memo?`<br>메모 → ${pstEsc(r.memo)}`:'');
 }
@@ -301,7 +320,7 @@ function pstRefresh(i){
 function pstSet(i,k,v){
   const it=_pst.items[i];if(!it)return;
   if(k==='price')v=v.replace(/[^0-9]/g,'');
-  it.f[k]=k==='qty'?v.replace(/[^0-9]/g,''):v;
+  it.f[k]=k==='qty'||k==='density'?v.replace(/[^0-9]/g,''):k==='moisture'?v.replace(/[^0-9.]/g,''):v;
   pstRefresh(i);
 }
 function pstKind(i,k){const it=_pst.items[i];if(!it||it.kind===k)return;it.kind=k;it.dup='auto';pstRender();}
@@ -316,7 +335,10 @@ function pstRegister(){
     const dupx=pstDup(it);
     if(!it.f.name.trim()||(dupx&&pstMode(it)==='skip')){skipped++;return;}
     const rec=pstBuild(it);
-    if(dupx&&it.kind==='green'&&pstMode(it)==='merge'&&typeof addBeanPurchase==='function'){addBeanPurchase(dupx,rec);added.push({kind:it.kind,name:rec.name+' (기존 생두 구매량에 더함)'});return;}
+    if(dupx&&it.kind==='green'&&pstMode(it)==='merge'&&typeof addBeanPurchase==='function'){addBeanPurchase(dupx,rec);
+      if(rec.moisture_set&&!dupx.moisture_set){dupx.moisture=rec.moisture;dupx.moisture_set=true;}   // 이미 직접 넣은 값은 건드리지 않음
+      if(rec.density_set&&!dupx.density_set){dupx.density=rec.density;dupx.density_set=true;}
+      added.push({kind:it.kind,name:rec.name+' (기존 생두 구매량에 더함)'});return;}
     (it.kind==='green'?gb:rb).push(rec);
     added.push({kind:it.kind,name:rec.name});
   });
