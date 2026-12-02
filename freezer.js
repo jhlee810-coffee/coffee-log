@@ -42,12 +42,13 @@ function frzToggle(id){_frzOpen[id]=!_frzOpen[id];renderFreezer();}
 function frzToggleAll(){const its=frzItems(),all=its.length&&its.every(i=>_frzOpen[i.id]);its.forEach(i=>{_frzOpen[i.id]=!all;});renderFreezer();}
 function frzCardHtml(it){
   const own=it.kind==='own',r=it.rec,t=frozenText(r),w=frozenWeightG(r),best=frzBestCup(it);
-  const name=own?bdLink(frzEsc(roastAlias(r)),'r',r.id):`<span class="rb-shop">${frzEsc(r.roastery||'구매')}</span> ${bdLink(frzEsc(rbAlias(r)),'rb',r.id)}`;   // 구매 원두는 로스터리 이름이 앞
-  const meta=own?`${frzEsc(alMD(r.date)||'날짜 없음')} 로스팅${r.mode?' · 모드 '+frzEsc(r.mode):''} · ${roastDescHtml(r,true)}`:`${frzEsc(alMD(r.roast_date)||'날짜 없음')} 로스팅`;
+  // 통일 표기: 내 로스팅 = 이름 M/D · N번 / 산 원두 = [로스터리 칩] 이름 M/D, 정보 줄 = 구간 · 모드 · DTR · 손실
+  const name=own?bdLink(frzEsc(batchLabel(r)),'r',r.id):`<span class="rb-shop">${frzEsc(r.roastery||'구매')}</span> ${bdLink(frzEsc(rbAlias(r)+(r.roast_date?' '+alMD(r.roast_date):'')),'rb',r.id)}`;
+  const meta=own?roastInfoHtml(r):'';
   const rate=best?`냉동 직전 <b class="frz-star">★${best.stars}</b>${best.sweet?' · 단맛'+best.sweet:''} <span>· ${frzEsc(alMD(best.date))} 마신 잔${best.degas_days!=null?' ('+best.degas_days+'일째)':''}</span>`:'<span>평가 기록 없음</span>';
   return `<div class="frz-card" onclick="frzOpen('${it.kind}','${it.id}')">
-    <div class="frz-top">${own?'🔥':'🛒'} <b>${name}</b></div>
-    <div class="frz-meta">${meta}</div>
+    <div class="frz-top"><b>${name}</b></div>
+    ${meta?`<div class="frz-meta">${meta}</div>`:''}
     <div class="frz-bags">${frzEsc(t)}${w!=null?` · ≈ ${fmtG1(w)}g`:''} <span>· ${frzEsc(alMD(r.frozen))} 냉동</span></div>
     <div class="frz-rate">${rate}</div>
     ${best?`<div class="frz-rsum" onclick="event.stopPropagation();frzToggle('${it.id}')">☕ ${frzEsc(frzRecipeSum(best.brew))} <i>${_frzOpen[it.id]?'▴':'▾'}</i></div>${_frzOpen[it.id]?frzRecipeHtml(best.brew):''}`:''}

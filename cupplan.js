@@ -139,7 +139,7 @@ function cpResult(it){
   if(it.status!=='done')return '';
   const rec=ecLoad().find(x=>x.id===it.ec_id);if(!rec)return '저장됨';
   const f=rec.picks.final;
-  const x=rec[f];return f==='same'?'비김':`${ecAl(x)} · 모드${x.mode||'?'} ${x.dtr||'?'}% (${f})`;
+  const x=rec[f];return f==='same'?'비김':`${ecLabel(x)} (${f})`;
 }
 function cpOpenList(){
   const p=cpGet();if(!p){cpOpenEditor();return;}

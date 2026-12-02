@@ -124,7 +124,7 @@ function renderRoastedBeans(){
     if(!(k in gi)){gi[k]=groups.length;groups.push({k,own,
       lk:own?(it.bean&&it.bean.id?['b',it.bean.id]:null):['rb',it.rec.id],title:own?(it.bean.id?beanAliasFull(it.bean):roastAlias(it.rec)):rbAlias(it.rec),
       sub:own?[it.bean.name||it.rec.bean_name,rbGroupSub(true,it.bean,it.rec),it.bean.shop].filter(Boolean).join(' · '):[it.rec.name,rbGroupSub(false,null,it.rec)].filter(Boolean).join(' · '),
-      notes:own?(it.bean.cup_notes||''):(it.rec.cup_notes||''),items:[]});}
+      notes:own?(it.bean.cup_notes||''):(it.rec.cup_notes||''),shop:own?'':(it.rec.roastery||''),items:[]});}
     groups[gi[k]].items.push(it);
   });
   if(flatMode)list.forEach(it=>{it.s=rbItemStage(it,t);});
@@ -158,10 +158,10 @@ function renderRoastedBeans(){
 }
 function rbGroupHtml(g){
   return `<div class="rbg ${g.own?'own':'bought'}">
-    <div class="rbg-h"><div class="rbg-t">${g.own?'🔥':'🛒'} ${g.lk?bdLink(rbEsc(g.title),g.lk[0],g.lk[1]):rbEsc(g.title)}</div>
+    <div class="rbg-h"><div class="rbg-t">${g.own?'':`<span class="rb-shop">${rbEsc(g.shop||'구매')}</span> `}${g.lk?bdLink(rbEsc(g.title),g.lk[0],g.lk[1]):rbEsc(g.title)}</div>
       <div class="rbg-s">${rbEsc(g.sub)}${g.sub?' · ':''}${g.nh?`${g.nh}배치 · 잔량 ≈ ${fmtWeight(g.g)}`:'모두 정리됨'}</div>
       ${g.notes?`<div class="rbg-n">🍑 ${rbEsc(g.notes)}</div>`:''}</div>
-    ${g.items.map(rbItemHtml).join('')}</div>`;
+    ${g.items.map(it=>{it.grpShop=g.own?'':(g.shop||'');return rbItemHtml(it);}).join('')}</div>`;
 }
 function rbToggleNew(){_rbNew=!_rbNew;if(_rbNew&&_rbSort==='stage')_rbSort='old';renderRoastedBeans();}   // 켜면 로스팅 오래된 순으로 (오래된 것부터 먼저 마셔 볼 계획용)
 function rbItemHtml(it,flat){
@@ -169,12 +169,14 @@ function rbItemHtml(it,flat){
   const cups=(db.dailycups||[]).filter(c=>c.bean_info&&(own?c.bean_info.roast_id===r.id:c.bean_info.rb_id===r.id));
   const avg=cups.length?(cups.reduce((a,c)=>a+(+c.stars||0),0)/cups.length).toFixed(1):'';
   const md=d=>d?(+d.slice(5,7))+'/'+(+d.slice(8,10)):'';
+  const dm=md(it.date)||'날짜 없음';   // 날짜는 로스팅 날짜 (설명 없이 날짜만)
+  const grpShop=it.grpShop;           // 묶음 제목에 이미 로스터리 칩이 있으면 항목에서는 같은 로스터리 칩을 또 안 붙임
   const head=flat
-    ?(own?roastAlias(r)+' '+(md(it.date)||'날짜 없음')+(r.batch_no?' · '+r.batch_no+'번':''):rbAlias(r)+' · '+(md(it.date)||'날짜 없음')+' 로스팅')   // 묶음 없이 보일 땐 원두 이름이 맨 앞
-    :own?[md(it.date)||'날짜 없음',r.batch_no?r.batch_no+'번':'',roastZone(r)].filter(Boolean).join(' · '):(md(it.date)||'날짜 없음')+' 로스팅';   // "11/10 · 3번 · 미디엄"
+    ?(own?roastAlias(r)+' '+dm+(r.batch_no?' · '+r.batch_no+'번':''):rbAlias(r)+' '+dm)   // 묶음 없이 보일 땐 원두 이름이 맨 앞
+    :own?dm+(r.batch_no?' · '+r.batch_no+'번':''):dm;
   const remain=it.held?(own?ownRemainG(r):boughtRemainG(r)):0;
   const metaH=own
-    ?[roastDescHtml(r,!!flat),r.mode?rbEsc('모드 '+r.mode):'',r.input_g&&r.output_g?rbEsc(`${r.input_g}→${r.output_g}g`):'',cups.length?rbEsc(`${cups.length}잔 ★${avg}`):'',rbEsc(giftText(r)),it.held?rbEsc(`잔량 ≈ ${remain}g`):''].filter(Boolean).join(' · ')
+    ?[roastInfoHtml(r),r.input_g&&r.output_g?rbEsc(`${r.input_g}→${r.output_g}g`):'',cups.length?rbEsc(`${cups.length}잔 ★${avg}`):'',rbEsc(giftText(r)),it.held?rbEsc(`잔량 ≈ ${remain}g`):''].filter(Boolean).join(' · ')
     :[r.weight_g?r.weight_g+'g':'',r.price?Number(r.price).toLocaleString()+'원':'',r.buy_date?'구매 '+md(r.buy_date):'',cups.length?`${cups.length}잔 ★${avg}`:'',giftText(r),it.held?`잔량 ≈ ${remain}g`:''].filter(Boolean).map(rbEsc).join(' · ');
   const stBadge=!it.held?`<span class="rbi-st off">${own&&it.state==='gift'?'🎁 나눔':'다 마심'}</span>`
     :it.frozen?`<span class="rbi-st frz">${rbEsc((frozenText(r).replace(/ · .*$/,'')||'🧊 냉동')+(s.age!=null?' · '+s.age+'일째':''))}</span>`
@@ -189,7 +191,7 @@ function rbItemHtml(it,flat){
     :btn(0,`openDailyCupRb('${r.id}')`,'☕ 한 잔 기록')+(it.held?frzBtn:'')+(it.held?btn(0,`lbVacOpen('rb','${r.id}','gift')`,'🎁 나눔'):'')
       +btn(!it.held,`rbToggleDone('${r.id}')`,'다 마심'));
   return `<div class="rbi ${own?'own':'bought'}${it.held?'':' off'}" onclick="${own?`openRoastDetail('${r.id}')`:`openRbForm('${r.id}')`}">
-    <div class="rbi-top">${own?'<span class="rbi-tag">🔥 직접 로스팅</span>':`<span class="rb-shop">${rbEsc(r.roastery||'구매')}</span>`}<b>${own?bdLink(rbEsc(head),'r',r.id):rbEsc(head)}</b>${stBadge}</div>
+    <div class="rbi-top">${own||(!flat&&grpShop===(r.roastery||''))?'':`<span class="rb-shop">${rbEsc(r.roastery||'구매')}</span>`}<b>${own?bdLink(rbEsc(head),'r',r.id):rbEsc(head)}</b>${stBadge}</div>
     ${metaH?`<div class="rbi-meta">${metaH}</div>`:''}
     ${it.frozen?`<div class="rb-frz">${rbEsc(frozenText(r))}</div>`:''}
     <div class="rbi-act" onclick="event.stopPropagation()">${acts}</div></div>`;

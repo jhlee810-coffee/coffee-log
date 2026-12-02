@@ -138,21 +138,8 @@ function getSerialMap(){
   return m;
 }
 
-function roastLabel(r, serialMap){
-  const sn    = batchLabel(r)+' ';   // 2026-11-30: "별칭 M/D · N번 · 구간"
-  const level = '';
-  const mode  = r.mode ? ` 모드${r.mode}` : '';
-  let dtrVal  = r.dtr_pct;
-  if(!dtrVal && r.pop_time && r.eject_time && r.mode){
-    const ae = BINBON_MODES[+r.mode];
-    if(ae){ const ps=toSec(r.pop_time), es=toSec(r.eject_time); if(ps>es&&(ae-es)>0) dtrVal=((ps-es)/(ae-es)*100).toFixed(1); }
-  }
-  const dtr  = dtrVal ? ` DTR${dtrVal}%` : '';
-  const calcLoss = (r.input_g && r.output_g)
-    ? ((+r.input_g - +r.output_g) / +r.input_g * 100).toFixed(1)
-    : null;
-  const loss  = (r.loss_pct || calcLoss) ? ` 손실${r.loss_pct || calcLoss}%` : '';
-  return `${sn}${level}${mode}${dtr}${loss}`.trim();
+function roastLabel(r, serialMap){   // 2026-12-02 통일 표기: "별칭 M/D · N번 · 구간 · 모드 2 · DTR 12% · 손실 11.3%"
+  return batchFullTxt(r);
 }
 
 function clearWizTimer(){
@@ -712,7 +699,7 @@ function cuppingCard(s){
   if(isDraft){
     return `<div class="ccard ccard-draft">
       <div class="ccard-head">
-        <span class="ccard-date">${s.date}</span>
+        <span class="ccard-date">${s.date} 커핑</span>
         <span class="badge-draft">준비중</span>
       </div>
       <div class="ccard-beans">${beanNames||'—'}</div>
@@ -735,7 +722,7 @@ function cuppingCard(s){
   }).join('');
   return `<div class="ccard" onclick="openCuppingDetail('${s.id}')">
     <div class="ccard-head">
-      <span class="ccard-date">${s.date}</span>
+      <span class="ccard-date">${s.date} 커핑</span>
       <span class="ccard-cnt">${s.cups.length}종 비교</span>
       ${scores}
     </div>

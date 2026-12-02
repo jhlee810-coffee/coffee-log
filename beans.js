@@ -45,7 +45,7 @@ function beanCard(b){
   const dateStr=b.stock_date?b.stock_date.slice(2,4)+'.'+b.stock_date.slice(5,7):'—';
   const metaParts=[b.shop||'—'];
   if(price) metaParts.push(String(price));
-  metaParts.push(dateStr);
+  metaParts.push(b.stock_date?'구매 '+dateStr:dateStr);   // 이 날짜는 구매 달 — 로스팅 날짜와 헷갈리지 않게 설명을 붙임
   const meta=metaParts.join('  ');
   const sc=b.score_momos||b.score_wonderroom||'';
   return`<div class="bcard${isDimmed?' sogin':''}" style="border-top-color:${bc}" onclick="showBeanDetail('${b.id}')">
@@ -90,7 +90,7 @@ function showBeanDetail(id){
     ${(b.score_momos||b.score_wonderroom)?`<div class="ds"><div class="dstitle">스코어</div>${dr('모모스',b.score_momos)}${dr('원더룸',b.score_wonderroom)}</div>`:''}
     ${b.cup_notes?`<div class="ds"><div class="dstitle">컵노트</div><div style="font-family:'Playfair Display',serif;font-size:13px;color:var(--muted2);line-height:1.7;font-style:italic">${b.cup_notes}</div></div>`:''}
     ${(()=>{const rs=db.roasts.filter(r=>roastOfBean(r,b)).sort((x,y)=>(y.date||'').localeCompare(x.date||'')||(+y.batch_no||0)-(+x.batch_no||0));
-      return rs.length?`<div class="ds"><div class="dstitle">로스팅한 배치 ${rs.length}</div>${rs.map(r=>`<div class="bd-batch"><div>${batchLabelHtml(r)} ${ageHtml(r)}</div><div class="bd-desc">${roastDescHtml(r,false)}${r.mode?' · 모드 '+r.mode:''}</div></div>`).join('')}</div>`:'';})()}
+      return rs.length?`<div class="ds"><div class="dstitle">로스팅한 배치 ${rs.length}</div>${rs.map(r=>`<div class="bd-batch"><div>${batchLabelHtml(r)} ${ageHtml(r)}</div><div class="bd-desc">${roastInfoHtml(r)}</div></div>`).join('')}</div>`:'';})()}
     <div class="ds"><div class="dstitle">기록</div>${dr('로스팅',rc+'회')}${dr('브루잉',bl+'회')}${dr('커핑',getCuppingsForBean(b.name).length+'회')}</div>
     ${(()=>{const cs=getCuppingsForBean(b.name);return cs.length?`<div class="ds"><div class="dstitle">커핑 히스토리</div>${cuppingMiniHtml(cs,b.name)}</div>`:''})()}
     <div style="display:flex;gap:8px;margin-top:4px">

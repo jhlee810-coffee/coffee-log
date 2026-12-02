@@ -30,22 +30,36 @@ function alLoss(r){   // 손실률 {v,bad}  (정전기로 무게가 부정확한
   if(!v&&r.input_g&&r.output_g)v=((+r.input_g-+r.output_g)/+r.input_g*100).toFixed(1);
   return v&&!isNaN(+v)?{v:alNum(v),bad:!!r.weight_unreliable}:null;
 }
-/* "미디엄 DTR 13% · 손실 12.8%" (html=true 면 불확실 표시는 작게, 손실은 dcLossHtml 모양) */
-function roastDescHtml(r,withZone){   // withZone=false 면 구간 이름은 뺌 (이름 줄에 이미 있을 때)
-  if(!r)return '';
-  const showZ=withZone!==false;
-  const z=roastZone(r),d=alRoastDtr(r),L=alLoss(r);
-  const lc=typeof levelColor==='function'?levelColor(z):'inherit';
-  const p=[];
-  p.push((z&&showZ?`<b class="zn" style="color:${lc}">${alEsc(z)}</b>`:'')+(d!=null?`${z&&showZ?' ':''}DTR ${alNum(d)}%`:'')+(roastDtrUncertain(r)?' <small class="dtr-unc">DTR 불확실</small>':''));
-  if(L)p.push(`<span class="lossv${L.bad?' bad':''}">손실 ${L.v}%${L.bad?'⚠':''}</span>`);
-  return p.filter(Boolean).join(' · ');
+/* ═══ 통일 표기 규칙 (2026-12-02) — 원두가 나오는 모든 화면이 같은 순서·모양을 씀 ═══
+   · 날짜: 설명 없이 적힌 날짜 = 로스팅 날짜 ("11/7", "로스팅"이라는 말 안 붙임). 그 밖의 날짜는 꼭 설명: "구매 11/9" "냉동 12/2" "12/2 마신 잔"
+   · 산 원두 이름 줄: [로스터리 칩] 원두 이름 11/7 / 내 로스팅 이름 줄: 원두 이름 11/4 · 3번 (칩이 없는 것 자체가 내 로스팅)
+   · 내 로스팅 정보 줄(고정 순서): 구간(색 글씨) · 모드 2 · DTR 12% · 손실 11.3%  ← roastInfoHtml / roastInfoTxt 하나만 씀
+   · 구간 글자: '아주 라이트'는 화면 글자만 '라이트'(zoneDisp), 색은 원래 구간 색(연두) 그대로. 내부 값·계산은 두 단계 그대로 */
+function zoneDisp(z){return z==='아주 라이트'?'라이트':(z||'');}
+function zoneHtml(z){if(!z)return '';const lc=typeof levelColor==='function'?levelColor(z):'inherit';return `<b class="zn" style="color:${lc}">${alEsc(zoneDisp(z))}</b>`;}
+function roastModeTxt(r){return r&&r.mode?'모드 '+r.mode:'';}
+/* 한 군데에서 만드는 정보 줄. p = {zone, mode, dtr(숫자), unc(DTR 불확실), L({v,bad})} — 기록이 지워진 스냅샷도 같은 모양으로 */
+function roastInfoPartsHtml(p,opt){
+  const o=Object.assign({zone:true},opt||{}),out=[];
+  if(o.zone&&p.zone)out.push(zoneHtml(p.zone));
+  if(p.mode)out.push('모드 '+alEsc(p.mode));
+  if(p.dtr!=null&&p.dtr!=='')out.push(`DTR ${alNum(p.dtr)}%`+(p.unc?' <small class="dtr-unc">DTR 불확실</small>':''));
+  if(p.L)out.push(`<span class="lossv${p.L.bad?' bad':''}">손실 ${p.L.v}%${p.L.bad?'⚠':''}</span>`);
+  return out.join(' · ');
 }
-function roastDescTxt(r){
-  if(!r)return '';
-  const z=roastZone(r),d=alRoastDtr(r),L=alLoss(r);
-  return [[z,d!=null?`DTR ${alNum(d)}%`:'',roastDtrUncertain(r)?'(DTR 불확실)':''].filter(Boolean).join(' '),L?`손실 ${L.v}%${L.bad?'⚠':''}`:''].filter(Boolean).join(' · ');
+function roastInfoPartsTxt(p,opt){
+  const o=Object.assign({zone:true},opt||{}),out=[];
+  if(o.zone&&p.zone)out.push(zoneDisp(p.zone));
+  if(p.mode)out.push('모드 '+p.mode);
+  if(p.dtr!=null&&p.dtr!=='')out.push(`DTR ${alNum(p.dtr)}%`+(p.unc?'(불확실)':''));
+  if(p.L)out.push(`손실 ${p.L.v}%${p.L.bad?'⚠':''}`);
+  return out.join(' · ');
 }
+function roastInfoOf(r){return r?{zone:roastZone(r),mode:r.mode||'',dtr:alRoastDtr(r),unc:roastDtrUncertain(r),L:alLoss(r)}:{};}
+function roastInfoHtml(r,opt){return r?roastInfoPartsHtml(roastInfoOf(r),opt):'';}
+function roastInfoTxt(r,opt){return r?roastInfoPartsTxt(roastInfoOf(r),opt):'';}
+function roastDescHtml(r,withZone){return roastInfoHtml(r,{zone:withZone!==false});}   // 옛 이름 (모드까지 한 줄에 같이 나옴)
+function roastDescTxt(r){return roastInfoTxt(r);}
 
 /* ═══ 2. 일째 ═══ */
 function alToday(){try{return typeof today==='function'?today():new Date().toISOString().slice(0,10);}catch(e){return new Date().toISOString().slice(0,10);}}
@@ -209,16 +223,17 @@ function nameAlias(name,beanId){
   }
   const x={name:name||''};return alBuild(alParse(x,false),alProcCode(x),false,false);
 }
-/* 배치 표기: "별칭 M/D · N번 · 구간" — 배치 번호(#3)는 안 씀 */
+/* 배치 이름 줄: "별칭 M/D · N번" (구간·모드·DTR·손실은 정보 줄 roastInfoHtml) — 배치 번호(#3)는 안 씀. 산 원두: rbNameHtml */
 function batchLabel(r){
   if(!r)return '';
-  return [roastAlias(r)+(r.date?' '+alMD(r.date):''),r.batch_no?r.batch_no+'번':'',roastZone(r)].filter(Boolean).join(' · ');
+  return [roastAlias(r)+(r.date?' '+alMD(r.date):''),r.batch_no?r.batch_no+'번':''].filter(Boolean).join(' · ');
 }
-function batchLabelHtml(r){
-  if(!r)return '';
-  const z=roastZone(r),lc=typeof levelColor==='function'?levelColor(z):'inherit';
-  return alEsc([roastAlias(r)+(r.date?' '+alMD(r.date):''),r.batch_no?r.batch_no+'번':''].filter(Boolean).join(' · '))+(z?` · <b class="zn" style="color:${lc}">${alEsc(z)}</b>`:'');
-}
+function batchLabelHtml(r){return alEsc(batchLabel(r));}
+function batchFullTxt(r){const i=roastInfoTxt(r);return batchLabel(r)+(i?' · '+i:'');}   // 한 줄로 써야 하는 곳(선택 목록 등): 이름 줄 + 정보 줄
+/* 산 원두 이름 줄: [로스터리 칩] 별칭 M/D */
+function rbChipHtml(b){return `<span class="rb-shop">${alEsc((b&&b.roastery)||'구매')}</span>`;}
+function rbNameHtml(b){return b?`${rbChipHtml(b)} ${alEsc(rbAlias(b)+(b.roast_date?' '+alMD(b.roast_date):''))}`:'';}
+function rbNameTxt(b){return b?((b.roastery||'구매')+' · '+rbAlias(b)+(b.roast_date?' '+alMD(b.roast_date):'')):'';}
 
 /* 빈본 타이머(iframe)로 보내는 생두·로스팅 목록 — 별칭·구간을 미리 계산해서 붙임 (타이머는 따로 계산하지 않음) */
 function timerPayload(){

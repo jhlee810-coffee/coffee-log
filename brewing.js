@@ -307,9 +307,11 @@ function renderBrewLogs(){
 
     let chainStr;
     if(isExt){
-      chainStr=`${b.ext_roastery?`<span>${b.ext_roastery}</span> · `:''}구매 원두`;
+      chainStr=`구매 원두`;
     }else{
-      chainStr=`${b.roast_ref?`로스팅 <span>${b.roast_ref}</span> · `:''}레시피 <span>${b.recipe_name||'—'}</span>`;
+      const rr=b.roast_id?db.roasts.find(r=>r.id===b.roast_id):null;   // 옛 기록의 roast_ref 글자 대신 로스팅 기록에서 통일 표기로 다시 만듦 (저장값은 그대로)
+      const rrTxt=rr?`${alMD(rr.date)}${rr.batch_no?' · '+rr.batch_no+'번':''} · ${roastInfoHtml(rr)}`:(b.roast_ref||'');
+      chainStr=`${rrTxt?`<span>${rrTxt}</span> · `:''}레시피 <span>${b.recipe_name||'—'}</span>`;
     }
 
     let degasHtml='';
@@ -326,9 +328,9 @@ function renderBrewLogs(){
 
     return`<div class="blcard">
       <div class="blhead">
-        <div class="bldate">${b.date}</div>
+        <div class="bldate">${b.date} 브루잉</div>
         <div class="blinfo">
-          <div class="blbean">${nameAlias(b.bean_name)}</div>
+          <div class="blbean">${isExt?`<span class="rb-shop">${b.ext_roastery||'구매'}</span> `:''}${nameAlias(b.bean_name)}${isExt&&b.ext_roast_date?' '+alMD(b.ext_roast_date):''}</div>
           <div class="blchain">${chainStr}</div>
           ${degasHtml}
         </div>
@@ -424,7 +426,7 @@ function updateRoastSel(beanName,selId){
       if(ae){const ps=toSec(r.pop_time),es=toSec(r.eject_time);if(ps>es&&(ae-es)>0)dtr=((ps-es)/(ae-es)*100).toFixed(1);}
     }
     const loss=r.loss_pct||(r.input_g&&r.output_g?((+r.input_g - +r.output_g)/+r.input_g*100).toFixed(1):'');
-    return`<option value="${r.id}" ${r.id===selId?'selected':''}>${r.date} 모드${r.mode||'?'} DTR${dtr||'--'}% 손실${loss||'--'}%</option>`;
+    return`<option value="${r.id}" ${r.id===selId?'selected':''}>${alMD(r.date)}${r.batch_no?' · '+r.batch_no+'번':''}${roastInfoTxt(r)?' · '+roastInfoTxt(r):''}</option>`;   // 날짜는 로스팅 날짜 (통일 표기)
   }).join('');
 }
 
@@ -440,7 +442,7 @@ function saveBrewLog(){
     if(!bn){alert('생두를 선택하세요');return;}
     roastId=document.getElementById('f_blroast').value;
     const roast=db.roasts.find(r=>r.id===roastId);
-    roastRef=roast?`${roast.date} 모드${roast.mode||'?'} DTR${roast.dtr_pct||'--'}%`:'';
+    roastRef=roast?`${alMD(roast.date)} · ${roastInfoTxt(roast)}`:'';   // 새 기록은 통일 표기로 저장 (옛 기록은 화면에서 로스팅 기록으로 다시 만들어 보여 줌)
   }else{
     extRoastery=canonShop(document.getElementById('f_ext_roastery').value);
     extBeanName=document.getElementById('f_ext_bean').value.trim();

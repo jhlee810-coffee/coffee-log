@@ -180,14 +180,13 @@ function renderRoasts(){
     }
 
     const lvn=typeof roastLevelName==='function'?roastLevelName(r):r.roast_level,lc=levelColor(lvn);
-    const metaParts=[bean.origin,bean.shop,beanPrice?String(beanPrice):'',beanMonth].filter(Boolean).join('  ·  ');
+    const metaParts=[bean.origin,bean.shop,beanPrice?String(beanPrice):'',beanMonth?'구매 '+beanMonth:''].filter(Boolean).join('  ·  ');
     const statsLine=[r.mode?`모드${r.mode}`:'',dtr?`DTR ${dtr}%`:'',loss?`손실율 ${loss}%`:'',r.input_g?`투입 ${r.input_g}g`:''].filter(Boolean).join('   ');
 
     const st=r.stock_state||'';
     return`<div class="rcard${st?' rcard-off':''}" onclick="openRoastDetail('${r.id}')" style="cursor:pointer;">
       <div class="rhead">
         <div class="rdate">${r.date}</div>
-        ${lvn?`<span class="rlv" style="color:${lc};border-color:${lc}66;background:${lc}1f">${lvn}</span>`:''}
         ${st?`<span class="rst-bdg">${roastStateLabel(st)}</span>`:''}
         <div style="margin-left:auto"><button class="btn2" onclick="event.stopPropagation();editRoast('${r.id}')">수정</button></div>
       </div>
@@ -196,7 +195,7 @@ function renderRoasts(){
       ${r.frozen?`<div class="rb-frz">${frozenText(r)}</div>`:''}
       ${(()=>{const bl=batchLine(r);return bl?`<div class="rbatch-line">${bl}</div>`:'';})()}
       ${metaParts?`<div class="rbean-meta">${metaParts}</div>`:''}
-      ${statsLine?`<div class="rstats-line">${ageHtml(r)}<span>모드${r.mode||'?'}</span><span class="rdtr-inline">${roastDescHtml(r,false)}</span>${r.input_g?`<span>투입 ${r.input_g}g</span>`:''}</div>`:''}
+      ${statsLine?`<div class="rstats-line">${ageHtml(r)}${lvn?`<span class="rlv" style="color:${lc};border-color:${lc}66;background:${lc}1f">${zoneDisp(lvn)}</span>`:''}<span class="rdtr-inline">${roastInfoHtml(r,{zone:false})}</span>${r.input_g?`<span>투입 ${r.input_g}g</span>`:''}</div>`:''}
       ${bean.cup_notes?`<div class="rcupnotes">${bean.cup_notes}</div>`:''}
       ${r.notes?`<div class="rmemo">${r.notes}</div>`:''}
       ${brewHTML}
@@ -271,8 +270,8 @@ function openRoastDetail(id){
     <div class="ds">
       <div class="dstitle">로스팅 수치</div>
       ${dr('경과',ageTxt(r))}
-      ${lvn?dr('배전 구간',`<span style="color:${lc};font-weight:700">${lvn}</span>`):''}
-      ${dr('빈본 모드',r.mode?`모드${r.mode}`:'')}
+      ${lvn?dr('배전 구간',`<span style="color:${lc};font-weight:700">${zoneDisp(lvn)}</span>`):''}
+      ${dr('빈본 모드',r.mode?`모드 ${r.mode}`:'')}
       ${dr('DTR',r.dtr_pct?r.dtr_pct+'%'+(roastDtrUncertain(r)?' <small class="dtr-unc">DTR 불확실</small>':''):'')}
       ${dr('손실율',r.loss_pct?r.loss_pct+'%'+(r.weight_unreliable?' <span style="color:var(--coral);font-size:12px">⚠ 정전기로 무게 부정확 가능</span>':''):'')}
       ${r.dtr_over_target?dr('자동배출 초과',`목표 ${r.dtr_over_target}% → 자동배출에 나옴`):''}

@@ -21,7 +21,7 @@ function bdFamily(b){return b.group_name?(db.beans||[]).filter(x=>x.group_name==
 function bdRoastsOf(fam){const ids=new Set(fam.map(x=>x.id)),nm=new Set(fam.map(x=>x.name));return (db.roasts||[]).filter(r=>r.bean_id?ids.has(r.bean_id):nm.has(r.bean_name));}
 function bdCupMap(){const m={};(db.dailycups||[]).forEach(c=>{const id=c.bean_info&&c.bean_info.roast_id;if(id)(m[id]=m[id]||[]).push(c);});Object.values(m).forEach(a=>a.sort((x,y)=>(x.date||'').localeCompare(y.date||'')));return m;}
 const bdStars=a=>a.map(c=>+c.stars).filter(v=>v>0);
-function bdBatchTxt(r){return [alMD(r.date),r.batch_no?r.batch_no+'번':'',roastZone(r)].filter(Boolean).join(' · ');}
+function bdBatchTxt(r){return [alMD(r.date),r.batch_no?r.batch_no+'번':''].filter(Boolean).join(' · ');}   // 이름 줄: M/D · N번 (구간·모드·DTR·손실은 정보 줄)
 
 /* ── 그림 조각 ── */
 function bdBar(v,max){return `<span class="bd-bar"><i style="width:${v==null?0:Math.round(v/(max||5)*100)}%"></i></span>`;}
@@ -30,7 +30,7 @@ function bdCupLine(c){   // 한 줄: 마신 날짜 · N일째 · 별점 · 단�
   const ac=(typeof DC_ACID_SHORT!=='undefined'&&DC_ACID_SHORT[c.acidity])||c.acidity||'';
   const ar=typeof dcAromaTxt==='function'?dcAromaTxt(c):'';
   const rc=typeof dcBrewBrief==='function'?dcBrewBrief(c.brew):'';
-  const p=[alMD(c.date),c.degas_days!=null?c.degas_days+'일째':'',bdStarTxt(c),c.sweet?'단맛'+c.sweet:'',ac,ar,rc].filter(Boolean);
+  const p=[alMD(c.date)+' 마신 잔',c.degas_days!=null?c.degas_days+'일째':'',bdStarTxt(c),c.sweet?'단맛'+c.sweet:'',ac,ar,rc].filter(Boolean);
   return `<div class="bd-cup${cupEarly(c)?' early':''}">${bdE(p.join(' · '))}${earlyBadge(c)}</div>`;
 }
 function bdEasyLines(rid){   // 쉬운 커핑: "이 배치 승(단맛)" 한 줄씩
@@ -53,8 +53,8 @@ function bdRender(keepScroll){
   document.getElementById('bdBody').innerHTML=_bd.kind==='rb'?bdRbHtml():bdBeanHtml();
   if(keepScroll&&box)box.scrollTop=y;
 }
-function bdTopHtml(alias,sub,extra){
-  return `<div class="bd-top"><div class="bd-al">${bdE(alias)}</div><button class="bd-x" onclick="closeMo('moBoard')" aria-label="닫기">✕</button></div>${sub?`<div class="bd-nm">${bdE(sub)}</div>`:''}${extra||''}`;
+function bdTopHtml(alias,sub,extra,aliasHtml){
+  return `<div class="bd-top"><div class="bd-al">${aliasHtml||bdE(alias)}</div><button class="bd-x" onclick="closeMo('moBoard')" aria-label="닫기">✕</button></div>${sub?`<div class="bd-nm">${bdE(sub)}</div>`:''}${extra||''}`;
 }
 function bdBeanHtml(){
   const b=(db.beans||[]).find(x=>x.id===_bd.id);if(!b)return '<div class="bd-empty">생두를 찾을 수 없어요</div>';
@@ -85,7 +85,7 @@ function bdBeanHtml(){
   h+=`<div class="bd-sec">🎯 로스팅 포인트 <span>배전 구간별 · 굵은 테두리 = 이른 시음 빼고 평균이 가장 높은 구간</span></div>
     <div class="bd-zt"><div class="bd-zh"><span>구간</span><span>배치</span><span>시음</span><span>평균 ★</span><span>이른 시음 뺀 ★</span><span>가장 좋은 배치</span></div>${
     zrows.map(x=>{const lc=typeof levelColor==='function'?levelColor(x.z):'#999';
-      return `<div class="bd-zr${top&&top.z===x.z?' top':''}"><span class="zn" style="color:${lc}">${bdE(x.z||'구간 없음')}</span><span>${x.nb}</span><span>${x.nc}</span><span>${bdF(x.all)}</span><span>${bdF(x.ok)}${x.ok!=null?bdBar(x.ok):''}</span><span class="bd-best">${x.best?bdE(bdBatchTxt(x.best.r))+' ★'+bdF(x.best.a):'-'}</span></div>`;}).join('')}</div>`;
+      return `<div class="bd-zr${top&&top.z===x.z?' top':''}"><span class="zn" style="color:${lc}">${bdE(zoneDisp(x.z)||'구간 없음')}</span><span>${x.nb}</span><span>${x.nc}</span><span>${bdF(x.all)}</span><span>${bdF(x.ok)}${x.ok!=null?bdBar(x.ok):''}</span><span class="bd-best">${x.best?bdE(bdBatchTxt(x.best.r))+' ★'+bdF(x.best.a):'-'}</span></div>`;}).join('')}</div>`;
   // ③ 배치 목록
   const loss=r=>{const L=alLoss(r);return L?+L.v:null;};
   const list=roasts.slice().sort((a,c)=>{
@@ -97,9 +97,9 @@ function bdBeanHtml(){
     const cups=cm[r.id]||[],st=bdStars(cups),avg=bdAvg(st),open=!!_bd.open[r.id];
     const z=roastZone(r),lc=typeof levelColor==='function'?levelColor(z):'#999';
     const tt=r.total_time?r.total_time+(r.eject_time?`(잔여 ${r.eject_time})`:''):'';
-    const l2=[roastDescHtml(r,false),tt?bdE(tt):''].filter(Boolean).join(' · ');
+    const l2=[roastInfoHtml(r),tt?bdE(tt):''].filter(Boolean).join(' · ');   // 구간 · 모드 · DTR · 손실 (통일 정보 줄) · 시간
     const easy=open?bdEasyLines(r.id):[];
-    return `<div class="bd-b${open?' open':''}"><div class="bd-b1" onclick="bdToggle('${r.id}')"><div class="bd-bt"><b>${bdE([alMD(r.date),r.batch_no?r.batch_no+'번':''].filter(Boolean).join(' · '))}</b>${z?` · <b class="zn" style="color:${lc}">${bdE(z)}</b>`:''}${ageHtml(r)}</div>
+    return `<div class="bd-b${open?' open':''}"><div class="bd-b1" onclick="bdToggle('${r.id}')"><div class="bd-bt"><b>${bdE([alMD(r.date),r.batch_no?r.batch_no+'번':''].filter(Boolean).join(' · '))}</b>${ageHtml(r)}</div>
       <div class="bd-bd">${l2}</div>
       <div class="bd-bc">${cups.length?`☕ ${cups.length}잔 · ★${bdF(avg)} <span class="bd-dots">${st.map(v=>'<i class="s'+v+'">'+v+'</i>').join('')}</span>`:'<span class="dim">아직 안 마셨어요</span>'}</div></div>
       ${open?`<div class="bd-bx">${cups.map(bdCupLine).join('')||'<div class="bd-cup dim">시음 기록 없음</div>'}${easy.map(t=>`<div class="bd-easy">⚖️ ${bdE(t)}</div>`).join('')}</div>`:''}</div>`;}).join('');
@@ -138,7 +138,7 @@ function bdDotPlot(z,cs,maxD){
   const seen={};
   cs.forEach(c=>{const k=c.degas_days+'|'+c.stars,n=seen[k]=(seen[k]||0)+1;const dx=(n-1)*3.2*(n%2?1:-1)*Math.ceil((n-1)/2);
     g+=`<circle cx="${X(c.degas_days)+dx}" cy="${Y(+c.stars)}" r="3.6" fill="${lc}" opacity="${cupEarly(c)?0.3:0.95}"/>`;});
-  return `<div class="bd-dz"><div class="bd-dzt"><b class="zn" style="color:${lc}">${bdE(z||'구간 없음')}</b> · ${cs.length}잔</div><svg viewBox="0 0 ${W} ${H}" class="bd-svg" role="img" aria-label="${bdE(z)} 일째별 별점">${g}</svg></div>`;
+  return `<div class="bd-dz"><div class="bd-dzt"><b class="zn" style="color:${lc}">${bdE(zoneDisp(z)||'구간 없음')}</b> · ${cs.length}잔</div><svg viewBox="0 0 ${W} ${H}" class="bd-svg" role="img" aria-label="${bdE(zoneDisp(z))} 일째별 별점">${g}</svg></div>`;
 }
 /* ── 산 원두: 그 원두의 시음 기록만 간단히 ── */
 function bdRbHtml(){
@@ -146,6 +146,6 @@ function bdRbHtml(){
   const cups=(db.dailycups||[]).filter(c=>c.bean_info&&c.bean_info.rb_id===b.id).sort((x,y)=>(x.date||'').localeCompare(y.date||''));
   const st=bdStars(cups);
   const age=ageHtml(b);
-  return bdTopHtml(rbAlias(b),b.name,`<div class="bd-sum"><span class="rb-shop">${bdE(b.roastery||'구매')}</span> ${b.roast_date?alMD(b.roast_date)+' 로스팅':''} ${age}</div><div class="bd-sum">마신 ${cups.length}잔${st.length?' · 평균 ★'+bdF(bdAvg(st)):''}</div>`)
+  return bdTopHtml(rbAlias(b),b.name,`<div class="bd-sum">${age}</div><div class="bd-sum">마신 ${cups.length}잔${st.length?' · 평균 ★'+bdF(bdAvg(st)):''}</div>`,rbNameHtml(b))
     +`<div class="bd-sec">☕ 시음 기록 <span>날짜순</span></div>`+(cups.map(bdCupLine).join('')||'<div class="bd-empty">아직 마신 기록이 없어요</div>');
 }

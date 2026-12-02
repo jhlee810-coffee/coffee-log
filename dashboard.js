@@ -49,7 +49,7 @@ function dashCupLine(cs,who){
   const r=cs.slice().sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:(b.created_at||0)-(a.created_at||0))[0];
   const avg=(cs.reduce((a,c)=>a+(+c.stars||0),0)/cs.length).toFixed(1);
   const p=[`${who} ${cs.length}잔`];if(cs.length>1)p.push('평균 ★'+avg);
-  p.push('최근 '+dashMD(r.date));
+  p.push('최근 '+dashMD(r.date)+' 마신 잔');   // 마신 날은 꼭 설명 (로스팅 날짜와 헷갈리지 않게)
   if(r.degas_days!=null)p.push(r.degas_days+'일째에 마심');
   if(typeof cupEarly==='function'&&cupEarly(r))p.push('이른 시음');
   p.push('★'+(r.stars||0));
@@ -136,13 +136,12 @@ function renderDash(){
       const cs=cups.filter(c=>c.bean_info&&c.bean_info.rb_id===b.id);
       const myAdv=advAll.filter(a=>a.rbid===b.id);
       return {score:o.score,html:`<div class="dash-bean" onclick="openDailyCupRb('${b.id}')">
-      <div class="dash-bean-top"><b>${bdLink(dashEsc(rbAlias(b)+(b.roast_date?' '+dashMD(b.roast_date):'')),'rb',b.id)}</b>${badgeHtml(o,frzMark(myAdv))}</div>
-      <div class="dash-bean-sub"><span class="rb-shop">${dashEsc(b.roastery||'구매')}</span> ${dashMD(b.roast_date)} 로스팅</div>${dashCupLine(cs,'이 원두')}</div>`};
+      <div class="dash-bean-top"><b>${rbChipHtml(b)} ${bdLink(dashEsc(rbAlias(b)+(b.roast_date?' '+dashMD(b.roast_date):'')),'rb',b.id)}</b>${badgeHtml(o,frzMark(myAdv))}</div>${dashCupLine(cs,'이 원두')}</div>`};
     }
     const r=ownRoasts[i];if(!r)return null;
     const cs=cups.filter(c=>c.bean_info&&c.bean_info.roast_id===r.id);
     const myAdv=advAll.filter(a=>(a.ids||[]).includes(r.id));
-    const idTxt=[roastDescHtml(r,false),r.mode?dashEsc('모드 '+r.mode):''].filter(Boolean).join(' · ');
+    const idTxt=roastInfoHtml(r);   // 구간 · 모드 · DTR · 손실 (통일 정보 줄)
     const lossH='';
     return {score:o.score,html:`<div class="dash-bean" onclick="openDailyCupRoast('${r.id}')">
       <div class="dash-bean-top"><b>${bdLink(batchLabelHtml(r),'r',r.id)}</b>${badgeHtml(o,frzMark(myAdv))}</div>
@@ -158,7 +157,7 @@ function renderDash(){
   frz.forEach(x=>{const k=x.label;const g=frzG[k]=frzG[k]||{label:x.label,n:0,from:x.rd||'',to:x.rd||'',bags:0,gs:new Set(),click:x.click};
     g.n++;if((x.rd||'')<g.from)g.from=x.rd||'';if((x.rd||'')>g.to)g.to=x.rd||'';if(+x.q)g.bags+=+x.q;if(x.g!=null)g.g=(g.g||0)+x.g;});
   const frzList=Object.values(frzG).sort((a,b)=>(a.from||'').localeCompare(b.from||''));
-  const frzHtml=frzList.length?`<div class="dash-sub">🧊 냉동 중 ${frzList.length}종 <span style="font-weight:400">· 누르면 냉동고로</span></div><div class="dash-chips">${frzList.map(g=>`<span style="cursor:pointer" onclick="${g.click}">${dashEsc(g.label)} · ${g.from===g.to?dashMD(g.from):dashMD(g.from)+'~'+dashMD(g.to)}분${g.n>1?' · '+g.n+'배치':''}${g.bags?' · '+g.bags+'봉'+(g.g?' · '+fmtG1(g.g)+'g':''):''}</span>`).join('')}</div>`:'';
+  const frzHtml=frzList.length?`<div class="dash-sub">🧊 냉동 중 ${frzList.length}종 <span style="font-weight:400">· 누르면 냉동고로</span></div><div class="dash-chips">${frzList.map(g=>`<span style="cursor:pointer" onclick="${g.click}">${dashEsc(g.label)} · ${g.from===g.to?dashMD(g.from):dashMD(g.from)+'~'+dashMD(g.to)}${g.n>1?' · '+g.n+'배치':''}${g.bags?' · '+g.bags+'봉'+(g.g?' · '+fmtG1(g.g)+'g':''):''}</span>`).join('')}</div>`:'';
   const LIM=typeof DC_REC_N==='number'?DC_REC_N:8,shown=_dashMore?rows:rows.slice(0,LIM);
   const beanCard=`<div class="dash-card" id="dashNow"><div class="dash-t">🫘 지금 마실 원두 <span>누르면 그 배치로 바로 기록 · 🧊 맛있게 마신 원두</span></div>
     <div class="dash-legend"><span style="color:#7ed6a5">● 최적기</span><span style="color:var(--amber)">● 최적기 전</span><span style="color:var(--muted2)">● 최적기 후</span><span style="color:#e8a05a">● 끝나감</span><span style="color:var(--coral)">● 지남</span></div>

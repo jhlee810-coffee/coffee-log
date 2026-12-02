@@ -221,7 +221,7 @@ function predictPop(beanName,modeKey){
     const last=same[same.length-1],els=same.map(roastPopElapsed),le=roastPopElapsed(last);
     const isToday=last.date===todayStr();
     out={point:le,min:isToday?le:Math.min(...els),max:isToday?le:Math.max(...els),n:same.length,
-      src:isToday?`방금 ${md(last)}${last.batch_no?' · '+last.batch_no+'번':''} (같은 생두·${modeKey}번 모드)`:`최근 ${md(last)}${last.batch_no?' · '+last.batch_no+'번':''} (같은 생두·${modeKey}번 모드)`+(same.length>1?` · 전체 ${same.length}회 잔여 ${fmt(ae-Math.min(...els))}~${fmt(ae-Math.max(...els))}`:'')};
+      src:isToday?`방금 ${md(last)}${last.batch_no?' · '+last.batch_no+'번':''} (같은 생두 · 모드 ${modeKey})`:`최근 ${md(last)}${last.batch_no?' · '+last.batch_no+'번':''} (같은 생두 · 모드 ${modeKey})`+(same.length>1?` · 전체 ${same.length}회 잔여 ${fmt(ae-Math.min(...els))}~${fmt(ae-Math.max(...els))}`:'')};
   }else{
     const oth=ok.map(r=>({m:+r.mode,e:roastPopElapsed(r)}));
     if(oth.length){const es=oth.map(x=>x.e);out={point:null,min:Math.min(...es),max:Math.max(...es),n:oth.length,src:`같은 생두 다른 모드(${[...new Set(oth.map(x=>x.m))].sort().join('·')}번) 참고`};}
@@ -310,10 +310,10 @@ function ejRowHtml(popEl,sm){
 function histHtml(){
   if(!S.beanName)return '';
   const h=sameHist().slice(0,5);
-  if(!h.length)return `<div class="ej-none">이 생두는 ${S.modeKey}번 모드로 처음이에요 — DTR 방식</div>`;
+  if(!h.length)return `<div class="ej-none">이 생두는 모드 ${S.modeKey}로 처음이에요 — DTR 방식</div>`;
   const ae=MODES[S.modeKey].autoEject;
-  return `<div class="ej-hist"><div class="ph-title">최근 ${S.modeKey}번 기록 (잔여 기준)</div>`+h.map(r=>{const pe=roastPopElapsed(r),er=roastEjRem(r);
-    return `<div class="eh-r"><span class="eh-d">${mdOf(r.date)}${r.batch_no?' · '+r.batch_no+'번':''}${r._zone?' · '+r._zone:''}</span><span>1팝 ${pe!=null?fmt(ae-pe):'-'}</span><span>배출 ${er!=null?fmt(er):'-'}</span><span>DTR ${r.dtr_pct||'-'}</span><span>손실 ${r.loss_pct?r.loss_pct+'%':'-'}</span><span class="eh-t">${roastTastes[r.id]||''}</span></div>`;}).join('')+'</div>';
+  return `<div class="ej-hist"><div class="ph-title">모드 ${S.modeKey} 최근 기록 (잔여 기준)</div>`+h.map(r=>{const pe=roastPopElapsed(r),er=roastEjRem(r);
+    return `<div class="eh-r"><span class="eh-d">${mdOf(r.date)}${r.batch_no?' · '+r.batch_no+'번':''}${r._zone?' · '+zoneDisp(r._zone):''}</span><span>1팝 ${pe!=null?fmt(ae-pe):'-'}</span><span>배출 ${er!=null?fmt(er):'-'}</span><span>DTR ${r.dtr_pct?r.dtr_pct+'%':'-'}</span><span>손실 ${r.loss_pct?r.loss_pct+'%':'-'}</span><span class="eh-t">${roastTastes[r.id]||''}</span></div>`;}).join('')+'</div>';
 }
 function ejSetupHtml(){
   syncEjMode();
@@ -511,6 +511,7 @@ function beep(freq=880,dur=0.15,vol=0.7){
 /* 2026-11-30: 이름은 앱과 같은 별칭 (부모창이 beans[]._alias · roasts[]._zone · levels 를 계산해 보냄) */
 function selBean(){return (S.beanId&&beansList.find(x=>x.id===S.beanId))||beansList.find(x=>x.name===S.beanName)||null;}
 function aliasOf(b){return b?(b._alias||b.name):'';}
+function zoneDisp(z){return z==='아주 라이트'?'라이트':(z||'');}   // 화면 글자만 (통일 표기, 2026-12-02)
 function zoneOfDtr(d){d=+d;if(!(d>0))return '';let z='';levelsList.forEach(l=>{if(d>=l.min)z=l.label;});return z;}
 function nextBatchNo(date){return roastsList.filter(r=>r.date===date).reduce((m,r)=>Math.max(m,+r.batch_no||0),0)+1;}
 /* 시작 화면: 고른 생두의 최근 로스팅 의견 (커피 한잔에서 남긴 것) 최대 5개 — 의견만 보여 줌, 시간 추천·자동 계산 없음 */
@@ -990,8 +991,9 @@ function render(){
       ${S.countdownDone||S.result?.over?`
       <div style="background:#fff;border-radius:14px;padding:14px 16px;margin-bottom:12px;box-shadow:0 2px 8px rgba(0,0,0,0.07)">
         <div style="font-size:11px;font-weight:700;color:#888;margin-bottom:4px;letter-spacing:0.5px">📋 로스트 로그 등록</div>
-        ${(()=>{const b=selBean(),t=todayStr(),{dtr:dd}=calcTimerDtrLoss();const z=zoneOfDtr(dd);const md=mdOf(t);
-          return `<div style="font-size:13px;font-weight:800;color:#333;margin-bottom:10px;line-height:1.4">${aliasOf(b)||'생두 없음'} ${md} · ${nextBatchNo(t)}번${z?' · '+z:''}</div>`;})()}
+        ${(()=>{const b=selBean(),t=todayStr(),{dtr:dd,loss:ll}=calcTimerDtrLoss();const z=zoneOfDtr(dd);const md=mdOf(t);
+          const info=[z?zoneDisp(z):'','모드 '+S.modeKey,dd?'DTR '+(+dd).toFixed(1).replace(/\.0$/,'')+'%':'',ll?'손실 '+(+ll).toFixed(1).replace(/\.0$/,'')+'%':''].filter(Boolean).join(' · ');   // 통일 정보 줄: 구간 · 모드 · DTR · 손실
+          return `<div style="font-size:13px;font-weight:800;color:#333;margin-bottom:10px;line-height:1.4">${aliasOf(b)||'생두 없음'} ${md} · ${nextBatchNo(t)}번<br><span style="font-weight:700;color:#555">${info}</span></div>`;})()}
         ${(()=>{
           const ig=parseFloat(S.inputG)||0;
           // 처음 이 패널이 뜰 때 한 번: 기본값 = 실제 로스팅 로그 평균 (그 뒤로는 손으로 바꾼 값을 유지)

@@ -184,11 +184,11 @@ function bcCupHtml(i){
       const sn=x.snap,bn=sn.bean_id?(db.beans||[]).find(b=>b.id===sn.bean_id):null;
       const nm=dcAlias(sn);
       const on=s&&dcBatchKey(s)===dcBatchKey(sn),stl=x.fz?'🧊 냉동':(x.st.short||x.st.l);
-      const lh=sn.roast_id?dcLossHtml(dcLossOfSnap(sn)):'';
-      return `<button class="dc-qbatch${on?' on':''}${x.fz?' frz':''}" onclick="bcQuick(0,${k})"><b class="dc-qname">${ecEsc(nm)}</b><span>${ecEsc(sn.rb_id?dcMD(sn.roast_date):dcBatchSuffix(sn))}</span>${lh?`<span class="dc-q-loss">${lh}</span>`:''}<i class="dc-q-ev">${x.fz?'🧊 ':'오늘 '}${x.age}일째 · ${ecEsc(stl)}</i></button>`;
+      const ih=sn.roast_id?dcSnapInfoHtml(sn):'';
+      return `<button class="dc-qbatch${on?' on':''}${x.fz?' frz':''}" onclick="bcQuick(0,${k})">${sn.rb_id?`<span class="rb-shop">${ecEsc(sn.roastery||'구매')}</span>`:''}<b class="dc-qname">${ecEsc(nm)}</b><span>${ecEsc(dcHeadParts(sn))}</span>${ih?`<span class="dc-q-info">${ih}</span>`:''}<i class="dc-q-ev">${x.fz?'🧊 ':'오늘 '}${x.age}일째 · ${ecEsc(stl)}</i></button>`;
     }).join('')+`</div>`:'';
   }
-  const selBox=s?`<div class="dc-sel"><div class="dc-sel-name">${ecEsc(dcAlias(s))}</div><div class="dc-sel-meta">${dcSelMetaHtml(s)}</div><div class="dc-sel-deg" id="bcDeg${i}">${dcDegHtml(s,bcAge(i),bcOn(i))}</div></div>`:'';
+  const selBox=s?`<div class="dc-sel"><div class="dc-sel-name">${dcHeadHtml(s,true)}</div><div class="dc-sel-meta">${dcSelMetaHtml(s)}</div><div class="dc-sel-deg" id="bcDeg${i}">${dcDegHtml(s,bcAge(i),bcOn(i))}</div></div>`:'';
   const follow=i===0?'':!c.touched
     ?`<span class="bc-follow">앞 잔과 같게 시작 · 바뀐 것만 고치세요</span>`
     :`<button class="bc-copy" onclick="bcCopyPrev(${i})">↺ 앞 잔과 같게</button>`;

@@ -22,7 +22,7 @@ function planHasEj(it){return it.ej!=null&&it.ej!=='';}
 function planFmtS(s){s=Math.max(0,Math.round(+s||0));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');}
 function planCapText(it){const a=[];if(it.cap_pop!=null&&it.cap_pop!=='')a.push('팝+'+it.cap_pop+'초');if(it.cap_el!=null&&it.cap_el!=='')a.push('경과 '+planFmtS(it.cap_el));return a.join(' / ');}   // 조건 배출 (빈본 타이머, 먼저 오는 쪽에서 알림)
 function planCapAdj(i,k,d){const it=_planEdit.items[i];let v=it[k];if(v==null||v==='')v=k==='cap_pop'?30:300;it[k]=Math.max(k==='cap_pop'?5:60,v+d);renderPlanEditor();}
-function planItemText(it){return `${planShort(it)} · ${it.mode}-${planHasEj(it)?'배출'+planFmtS(it.ej):it.dtr} · ${it.input_g||120}g${planCapText(it)?' · ⏱'+planCapText(it):''}${it.gift?' 🎁':''}`;}
+function planItemText(it){return `${planShort(it)} · 모드 ${it.mode} · ${planHasEj(it)?'배출 '+planFmtS(it.ej):'DTR '+it.dtr+'%'} · ${it.input_g||120}g${planCapText(it)?' · ⏱'+planCapText(it):''}${it.gift?' 🎁':''}`;}
 function planSecOf(t){const p=String(t||'').trim().split(':');return p.length===2?(+p[0])*60+(+p[1]):null;}
 /* 같은 생두+같은 모드 최근 기록 (잔여 기준) */
 function planHist(it,n){
@@ -156,7 +156,7 @@ function renderPlanEditor(){
       <div class="pl-top"><span class="pl-no">${st}</span>
         <select class="sel" onchange="_planEdit.items[${i}].bean_id=this.value;renderPlanEditor()">${planBeanOptions(it.bean_id)}</select></div>
       ${(()=>{if(!it.bean_id)return '';const h=planHist(it,3),tm=window._planTastes||{};
-        return h.length?`<div class="pl-hist">${h.map(r=>`<div>${planEsc((r.date||'').slice(5).replace('-','/'))} 1팝 ${planEsc(r.pop_time||'-')} · 배출 ${planEsc(r.eject_time||'-')} · DTR ${planEsc(r.dtr_pct||'-')} · 손실 ${r.loss_pct?planEsc(r.loss_pct)+'%':'-'} <span>${planEsc(tm[r.id]||'')}</span></div>`).join('')}</div>`:`<div class="pl-hist none">${it.mode}번 모드로 처음 — ${planHasEj(it)?'배출 시간 기본값 0:30':'DTR 방식'}</div>`;})()}
+        return h.length?`<div class="pl-hist">${h.map(r=>`<div>${planEsc(alMD(r.date))} · 1팝 ${planEsc(r.pop_time||'-')} · 배출 ${planEsc(r.eject_time||'-')} · DTR ${r.dtr_pct?planEsc(r.dtr_pct)+'%':'-'} · 손실 ${r.loss_pct?planEsc(r.loss_pct)+'%':'-'} <span>${planEsc(tm[r.id]||'')}</span></div>`).join('')}</div>`:`<div class="pl-hist none">모드 ${it.mode}로 처음 — ${planHasEj(it)?'배출 시간 기본값 0:30':'DTR 방식'}</div>`;})()}
       ${!it.bean_id&&it.bean_name?`<div class="pl-warn">⚠ "${planEsc(it.bean_name)}" — 생두 목록에서 찾지 못했어요. 골라 주세요</div>`:''}
       ${warn?`<div class="pl-warn">⚠ 남은 양 ≈ ${Math.max(0,Math.round(left))}g — 계획량보다 적어요</div>`:''}
       <div class="pl-way"><span class="pl-l">정하는 방식</span><div class="lb-seg">

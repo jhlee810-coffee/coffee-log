@@ -1374,3 +1374,15 @@ html,body,button,.tb,.fc,.chip,.btn,.btn2,[onclick]{touch-action:manipulation;}
 
 .fc.new{border-color:var(--amber);color:var(--amber)}
 .fc.new.on{background:var(--amber);color:#222;font-weight:700}
+
+/* 2026-12-02 통일 표기: 추천 버튼·고르기 창의 정보 줄(구간 · 모드 · DTR · 손실)은 좁아도 줄바꿈으로 전부 보이게, 로스터리 칩도 줄바꿈 허용 */
+.dc-q-info,.dc-pb-info{display:block;font-size:11px;color:var(--text2);line-height:1.35;white-space:normal}
+.dc-pb-info{font-size:11px}
+.dc-qbatch .rb-shop,.dc-pb .rb-shop,.dc-pg-t .rb-shop{white-space:normal;max-width:100%;word-break:keep-all}
+
+/* 위의 일반 `X span{…}` 규칙에 로스터리 칩·정보 줄이 먹히지 않게 (칩은 어디서나 칩 모양 그대로) */
+.dc-qbatch span.rb-shop,.dc-pb span.rb-shop,.dc-pg-t span.rb-shop{display:inline-block;font-size:11px;font-weight:800;color:var(--coral);margin-bottom:2px}
+.dc-qbatch span.dc-q-info{display:block;font-size:11px;color:var(--text2);line-height:1.35}
+.dc-pb span.dc-pb-info{display:block;font-size:11px;color:var(--text2);line-height:1.35}
+
+.dc-q-info .zn,.dc-pb-info .zn{font-size:inherit}
