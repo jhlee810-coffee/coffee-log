@@ -77,6 +77,8 @@ function dcFixRecipeNames(){
 const DC_FILTERS=['TH1','TH2','TH3','아바카'];   // 커피 한잔 기록의 필터 칩 (brew.filter 에 저장, 2026-12-01)
 const DC_MAIN_RECIPES=['10푸어 ZP6','더블블룸','펄사 미니 15','10푸어 코만'];   // 레시피 칩에 먼저 보일 5개 (나머지는 '기타'). 디카페인 원두는 짝 프리셋으로 자동 전환 (2026-11-17)
 const DC_BAD_TAGS=['향 약함','발효취·술 냄새','단맛 없음','밋밋함','떫음','물 같음(얇음)','풋내·곡물 냄새','탄맛·스모키','텁텁함(구운 빵 맛)','오래된 맛(종이·눅눅)'];
+/* 단맛 점수 (2026-12-02): 1 / 2 / 2.5 / 3 / 3.5 / 4 / 5 — 소수(2.5, 3.5)는 그대로 저장, 옛 정수 기록은 그대로. 5점은 거의 안 쓰지만 천장 기준으로 남김 */
+const DC_SWEET=[{v:1,l:'거의 안 달다'},{v:2,l:'단맛이 약함'},{v:2.5,l:'약하진 않지만 적당하다고 하기엔 부족'},{v:3,l:'적당히 달다'},{v:3.5,l:'3보다 확실히 달지만 정말 달다까진 아님'},{v:4,l:'정말 달달함'},{v:5,l:'인생 커피급'}];
 const DC_BALANCE=[
   {v:'sour2',  l:'많이 시다'},
   {v:'sour1',  l:'약간 시다'},
@@ -600,7 +602,8 @@ function dcZonesHtml(){
   const seg=(cur,fn,opts)=>`<span class="dc-lvs">${opts.map(([v,l])=>`<button class="${cur===v?'on':''}" onclick="${typeof fn==='function'?fn(v):fn+"('"+v+"')"}">${l}</button>`).join('')}</span>`;
   const eff=dcEffStars(e),auto=dcAutoStars(e);
   const stars=[1,2,3,4,5].map(n=>`<button class="dc-star${eff>=n?' on':''}" onclick="dcSetStars(${n})" aria-label="별 ${n}개">★</button>`).join('');
-  const sweet=[1,2,3,4,5].map(n=>`<button class="dc-seg${e.sweet===n?' on':''}" onclick="dcSetNum('sweet',${n})">${n}</button>`).join('');
+  const sweet=DC_SWEET.map(x=>`<button class="dc-seg${+e.sweet===x.v?' on':''}" onclick="dcSetNum('sweet',${x.v})">${x.v}</button>`).join('');
+  const sweetNow=DC_SWEET.find(x=>x.v===+e.sweet);
   const lvl=DC_AROMA_LEVEL.map(v=>ch(e.aroma_level===v,v,`dcSet('aroma_level','${q(v)}')`)).join('');
   const where=DC_AROMA_WHERE.map(v=>ch(e.aroma_where.includes(v),v,`dcToggle('aroma_where','${q(v)}')`)).join('');
   const typ=[...new Set([...DC_AROMA_TYPES,...e.aroma_types])].map(v=>ch(e.aroma_types.includes(v),v,`dcToggle('aroma_types','${q(v)}')`)).join('');   // 예전 '과일' 등은 고른 채로 그대로 보임
@@ -653,7 +656,8 @@ function dcZonesHtml(){
   const memoZone=`<div class="dc-zone memo"><div class="dc-zt">${nM} 한 줄 평가</div>
       <input class="inp" placeholder="예: 식으니 단맛이 올라옴" value="${dcEsc(e.memo)}" oninput="_dc.memo=this.value"></div>`;
   const scoreZone=`<div class="dc-zone score"><div class="dc-zt">${nS} 점수 <span class="dc-opt">마지막에 — 위에서 고른 걸로 추천 별점이 미리 채워져요</span></div>
-      <div class="dc-mini">단맛</div><div class="dc-segs dc-segs5">${sweet}</div>
+      <div class="dc-mini">단맛</div><div class="dc-segs dc-segs7">${sweet}</div>
+      <div class="dc-sweetnote${sweetNow?' on':''}">${sweetNow?`<b>${sweetNow.v}</b> ${dcEsc(sweetNow.l)}`:'눌러서 고르면 뜻이 나와요 · 3 적당히 달다 · 4 정말 달달함'}</div>
       <div class="dc-mini">만족도 <span class="dc-req">필수</span></div>
       <div class="dc-autostar${auto==null?' dim':''}">${auto==null?'고른 항목이 없어 추천 별점이 없어요':`추천 ★${auto.toFixed(1)} (자동)${e.starsMan?' · 내가 누른 별점이 우선':''}`}</div>
       <div class="dc-stars">${stars}</div></div>`;

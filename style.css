@@ -1358,3 +1358,10 @@ html,body,button,.tb,.fc,.chip,.btn,.btn2,[onclick]{touch-action:manipulation;}
 .frz-steps span{color:var(--muted);font-size:11px;margin-right:4px}
 .frz-go{font-size:12px;color:var(--amber);margin-top:8px;text-align:right}
 .frz-hint{font-size:11px;color:var(--muted)}
+
+/* 단맛 7칸 (1 2 2.5 3 3.5 4 5) — 아이폰 폭에서도 한 줄에 */
+.dc-segs7{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.dc-segs7 .dc-seg{min-height:46px;padding:0;font-size:15px}
+.dc-sweetnote{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.5;min-height:18px}
+.dc-sweetnote.on{color:var(--text2)}
+.dc-sweetnote b{color:var(--amber);font-size:14px;margin-right:2px}
