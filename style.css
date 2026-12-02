@@ -1371,3 +1371,6 @@ html,body,button,.tb,.fc,.chip,.btn,.btn2,[onclick]{touch-action:manipulation;}
 
 /* 원두 고르기 창: 제목의 생두 보드 링크(span.bd-lnk)가 `.dc-pg-t span`(작고 흐린 보조 글씨) 규칙에 먹히지 않게 — 제목은 굵고 밝게 (2026-12-02) */
 .dc-pg-t span.bd-lnk{display:inline;font-size:inherit;color:inherit;font-weight:inherit;}
+
+.fc.new{border-color:var(--amber);color:var(--amber)}
+.fc.new.on{background:var(--amber);color:#222;font-weight:700}

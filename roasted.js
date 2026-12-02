@@ -8,6 +8,7 @@ const RB_WEIGHTS=[100,150,200,250,500];
 const RB_STATUS_ON='마시는 중', RB_STATUS_DONE='다 마심';
 
 let _rbFilter='on';   // 'on' | 'done' | 'all'
+let _rbNew=false;     // 🆕 안 마셔 본 것만 (커피 한 잔 기록이 한 번도 없는 보유 배치·산 원두) — 먼저 마셔 볼 계획을 세우려고 (2026-12-02)
 let _rbSearch='';
 let _rbSort='stage';   // 정렬: 'new' 로스팅 최신순 | 'old' 오래된 순 | 'stage' 숙성 단계순(기본)
 let _rbOS='';   // 원산지/구매처 칩 선택: '' | 'origin:에티오피아' | 'shop:모모스'
@@ -100,7 +101,10 @@ function renderRoastedBeans(){
   const t=today(),q=_rbSearch.toLowerCase().replace(/\s+/g,'');
   const all=rbItems();
   const inKind=it=>!it.frozen&&(_rbKind==='all'||(_rbKind==='own'?it.kind==='own':it.kind==='bought'));   // 냉동 배치는 🧊 냉동고 화면에서 (2026-12-02)
-  const inState=it=>_rbFilter==='all'||(_rbFilter==='done'?!it.held:it.held);
+  const drunk=new Set();(db.dailycups||[]).forEach(c=>{const b=c.bean_info||{};if(b.roast_id)drunk.add(b.roast_id);if(b.rb_id)drunk.add(b.rb_id);});
+  const unseen=it=>it.held&&!it.frozen&&!drunk.has(it.id);   // 지금 보유 중(다 마심·나눔·냉동 제외)인데 한 잔 기록이 한 번도 없음
+  const nUnseen=all.filter(unseen).length;
+  const inState=it=>_rbNew?unseen(it):(_rbFilter==='all'||(_rbFilter==='done'?!it.held:it.held));
   const text=it=>it.kind==='own'
     ?[it.rec.bean_name,roastAlias(it.rec),it.bean.origin,it.bean.process,it.bean.cup_notes,it.bean.shop].join('')
     :[it.rec.name,rbAlias(it.rec),it.rec.roastery,it.rec.origin,it.rec.process,it.rec.cup_notes].join('');
@@ -138,14 +142,14 @@ function renderRoastedBeans(){
     flat=list.slice().sort((a,b)=>{const x=a.date||'',y=b.date||'';if(!x!==!y)return x?-1:1;return dir*x.localeCompare(y)||dir*((+a.rec.batch_no||0)-(+b.rec.batch_no||0));});
   }
   const S=stockSummary();
-  const fc=(k,l)=>`<div class="fc ${_rbFilter===k?'on':''}" onclick="_rbFilter='${k}';renderRoastedBeans()">${l}</div>`;
+  const fc=(k,l)=>`<div class="fc ${!_rbNew&&_rbFilter===k?'on':''}" onclick="_rbNew=false;_rbFilter='${k}';renderRoastedBeans()">${l}</div>`;
   const kc=(k,l)=>`<div class="fc ${_rbKind===k?'on':''}" onclick="_rbKind='${k}';renderRoastedBeans()">${l}</div>`;
   const oc=(k,l)=>`<div class="fc ${_rbOS===k?'on':''}" data-k="${rbEsc(k)}" onclick="_rbOS=this.dataset.k;renderRoastedBeans()">${rbEsc(l)}</div>`;
   const nHeld=all.filter(i=>i.held&&!i.frozen).length;
   el.innerHTML=`<div class="sh"><div class="stl">원두 목록</div><div class="sh-btns"><button class="btn2 ps-open" onclick="openPasteReg('roasted')">📥 붙여넣기로 등록</button><button class="btn btn-sm" onclick="openRbForm()">+ 원두 등록</button></div></div>
     <div class="rb-sum">마시는 중 <b>${nHeld}개</b> · 🔥 내 로스팅 ${S.ownKinds}종 ≈ ${fmtWeight(S.ownG)} · 🛒 산 원두 ${S.boughtKinds}종 ≈ ${fmtWeight(S.boughtG)}</div>
     <input class="search" placeholder="원두 · 로스터리 · 원산지 · 컵노트 검색..." value="${rbEsc(_rbSearch)}" oninput="_rbSearch=this.value;renderRoastedBeans();const i=document.querySelector('#rbRoot .search');i.focus();i.setSelectionRange(i.value.length,i.value.length)">
-    <div class="filters">${fc('on','마시는 중')}${fc('done','다 마심·나눔')}${fc('all','전체')}</div>
+    <div class="filters">${fc('on','마시는 중')}${fc('done','다 마심·나눔')}${fc('all','전체')}<div class="fc new ${_rbNew?'on':''}" onclick="rbToggleNew()">🆕 안 마셔 본 것 (${nUnseen})</div></div>
     <div class="filters">${[['new','로스팅 최신순'],['old','오래된 순'],['stage','숙성 단계순']].map(([k,l])=>`<div class="fc ${_rbSort===k?'on':''}" onclick="_rbSort='${k}';renderRoastedBeans()">${l}</div>`).join('')}</div>
     <div class="filters">${kc('all','모두')}${kc('own','🔥 내 로스팅')}${kc('bought','🛒 산 원두')}</div>
     <div class="filters">${(origins.length||shops.length)?`<div class="frow">${oc('','전체')}${origins.map(o=>oc('origin:'+o,o)).join('')}</div>${shops.length?`<div class="frow">${shops.map(s=>oc('shop:'+s,s)).join('')}</div>`:''}`:''}</div>
@@ -159,6 +163,7 @@ function rbGroupHtml(g){
       ${g.notes?`<div class="rbg-n">🍑 ${rbEsc(g.notes)}</div>`:''}</div>
     ${g.items.map(rbItemHtml).join('')}</div>`;
 }
+function rbToggleNew(){_rbNew=!_rbNew;if(_rbNew&&_rbSort==='stage')_rbSort='old';renderRoastedBeans();}   // 켜면 로스팅 오래된 순으로 (오래된 것부터 먼저 마셔 볼 계획용)
 function rbItemHtml(it,flat){
   const own=it.kind==='own',r=it.rec,s=it.s;
   const cups=(db.dailycups||[]).filter(c=>c.bean_info&&(own?c.bean_info.roast_id===r.id:c.bean_info.rb_id===r.id));

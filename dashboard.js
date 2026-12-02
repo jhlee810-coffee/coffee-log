@@ -123,7 +123,7 @@ function renderDash(){
   // ── 지금 마실 원두 (2026-11-17): 커피 한 잔의 추천과 같은 순서 (dcRanked) — 앞쪽 = 생두당 최고 배치(추천 8개와 동일), 뒤쪽 = 나머지 배치.
   //    같은 생두라도 다르게 볶은 건 다른 원두이므로 배치 하나당 한 행 (원두명 · 로스팅 날짜 · 모드 · DTR · 손실률이 행마다 하나씩) ──
   const ranked=typeof dcRanked==='function'?dcRanked(t):{top:[],rest:[]};
-  const order=[...ranked.top,...ranked.rest.filter(o=>!o.snap.roast_id||o.fz||o.age<=45)];   // 뒤쪽의 45일 넘은 내 로스팅(냉동 제외)은 뺌
+  const order=[...ranked.top,...ranked.rest.filter(o=>!o.snap.roast_id||o.fz||o.age<=45)].filter(o=>!o.fz);   // 뒤쪽의 45일 넘은 내 로스팅은 뺌. 냉동 배치는 통째로 제외 — 🧊 냉동고에서 봄 (2026-12-02)
   // 🧊 = 내가 ★4 이상 줘서 소분 냉동하기 좋은 원두 (배지 앞 아이콘만)
   const advAll=typeof restAdvice==='function'?restAdvice(t):[];
   const frzMark=list=>list.some(a=>a.kind==='freeze')?'🧊 ':'';
