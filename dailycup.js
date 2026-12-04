@@ -483,7 +483,7 @@ function dcEntryHtml(){
   const selBox=e.sel?`<div class="dc-sel"><div class="dc-sel-name">${dcHeadHtml(e.sel,true)}</div>${e.sel.roast_id||e.sel.rb_id?`<div class="dc-sel-full">${dcEsc(e.sel.bean)}</div>`:''}${selNotes?`<div class="dc-notes">🍑 ${dcEsc(selNotes)}</div>`:''}
       <div class="dc-sel-meta">${dcSelMetaHtml(e.sel)}</div>
       <div class="dc-sel-deg" id="dcDegText">${dcDegHtml(e.sel,deg,e.date)}</div>${dcLastExtHtml(e.sel,e.editId)}
-      <div class="dc-restok"><span>디게싱</span><button class="${e.rest_ok==='ok'?'on':''}" onclick="dcSetRestOk('ok')">충분</button><button class="${e.rest_ok==='less'?'on less':''}" onclick="dcSetRestOk('less')">덜 됨</button></div>${dcRecentHtml(e.sel,e.editId)}${dcCupsFor(e.sel).length?`<button class="dc-histbtn" onclick="dcHistSel()">📜 이 배치 마신 기록 전체 (${dcCupsFor(e.sel).length}잔)</button>`:''}</div>`:'';
+      ${dcRecentHtml(e.sel,e.editId)}${dcCupsFor(e.sel).length?`<button class="dc-histbtn" onclick="dcHistSel()">📜 이 배치 마신 기록 전체 (${dcCupsFor(e.sel).length}잔)</button>`:''}</div>`:'';
   const stars=[1,2,3,4,5].map(n=>`<button class="dc-star${e.stars>=n?' on':''}" onclick="dcSetStars(${n})" aria-label="별 ${n}개">★</button>`).join('');
   return `<div class="sh"><div class="stl">${e.editId?'기록 수정':'오늘의 한 잔'}</div>${e.editId?'<button class="btn2" onclick="dcCancelEdit()">수정 취소</button>':''}</div>
   <div class="dc-card">
@@ -662,6 +662,8 @@ function dcZonesHtml(){
   const memoZone=`<div class="dc-zone memo"><div class="dc-zt">${nM} 한 줄 평가</div>
       <input class="inp" placeholder="예: 식으니 단맛이 올라옴" value="${dcEsc(e.memo)}" oninput="_dc.memo=this.value"></div>`;
   const scoreZone=`<div class="dc-zone score"><div class="dc-zt">${nS} 점수 <span class="dc-opt">마지막에 — 위에서 고른 걸로 추천 별점이 미리 채워져요</span></div>
+      ${e.sel?(()=>{const dg=dcAgeOf(e.sel,e.date),w=dcRestOf(e.sel);   // 디게싱 판단은 마셔 본 뒤 (2026-12-05: 원두 박스 → 점수 칸)
+        return `<div class="dc-restok"><span>디게싱</span><button class="${e.rest_ok==='ok'?'on':''}" onclick="dcSetRestOk('ok')">충분</button><button class="${e.rest_ok==='less'?'on less':''}" onclick="dcSetRestOk('less')">덜 됨</button></div>${dg!=null?`<div class="dc-restctx">${dg}일째${w?` · 숙성 추정 ${w.optMin}~${w.optMax}일`:''}</div>`:''}`;})():''}
       <div class="dc-mini">단맛</div><div class="dc-segs dc-segs7">${sweet}</div>
       <div class="dc-sweetnote${sweetNow?' on':''}">${sweetNow?`<b>${sweetNow.v}</b> ${dcEsc(sweetNow.l)}`:'눌러서 고르면 뜻이 나와요 · 3 적당히 달다 · 4 정말 달달함'}</div>
       <div class="dc-mini">만족도 <span class="dc-req">필수</span></div>
