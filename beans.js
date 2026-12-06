@@ -436,6 +436,7 @@ function openBeanForm(id){
   ['f_bn','f_bal','f_br','f_bv','f_bpr','f_bst','f_bnt','f_bsm','f_bsw','f_bdate'].forEach(i=>{
     const el=document.getElementById(i);if(el)el.value='';
   });
+  document.getElementById('f_bal').dataset.auto='';
   // 상태 선택지 초기화 (샘플은 더 이상 구매 안 해서 목록에서 뺌 — 기존 샘플 생두를 열 때만 임시로 추가됨)
   document.getElementById('f_bss').innerHTML=['','재고있음','잔량부족','소진','재고량미입력']
     .map(v=>`<option value="${v}">${v||'선택'}</option>`).join('');
@@ -465,8 +466,8 @@ function openBeanForm(id){
   document.getElementById('f_bde').value=String(b.density!=null&&b.density!==''?Math.round(+b.density):BEAN_DENSITY_DEFAULT);
   if(id&&b.id){
     document.getElementById('f_bn').value=b.name||'';
-    document.getElementById('f_bal').value=b.alias||'';
-    document.getElementById('f_bal').placeholder=(alMaps().b[b.id]||'')+'  (비우면 자동)';
+    const _auto=alMaps().b[b.id]||'';document.getElementById('f_bal').value=b.alias||_auto;document.getElementById('f_bal').dataset.auto=_auto;   // 자동 별칭을 미리 채워서 일부만 고칠 수 있게 (2026-12-06)
+    document.getElementById('f_bal').placeholder='비우면 자동';
     document.getElementById('f_br').value=b.region||'';
     document.getElementById('f_bv').value=b.variety||'';
     document.getElementById('f_bpr').value=b.price||'';
@@ -501,7 +502,7 @@ function saveBean(){
   const data={
     id:id||genId(),
     name,
-    alias:document.getElementById('f_bal').value.trim(),
+    alias:(()=>{const el=document.getElementById('f_bal'),v=el.value.trim();return v&&v!==(el.dataset.auto||'')?v:'';})(),   // 자동 별칭 그대로면 저장 안 함 (계속 자동)
     origin:pickVal('f_bo'),
     region:document.getElementById('f_br').value.trim(),
     variety:document.getElementById('f_bv').value.trim(),
