@@ -67,7 +67,7 @@ function lbRoastData(r){
   let loss=r.loss_pct;
   if(!loss&&+r.input_g>0&&+r.output_g>0)loss=((+r.input_g-+r.output_g)/+r.input_g*100).toFixed(1);
   let lvl='';try{lvl=(typeof roastZone==='function'?roastZone(r):'')||r.roast_level||(typeof dtrToLevel==='function'&&dtr?dtrToLevel(dtr):'');}catch(e){}
-  return {date:lbDate(r.date),batch:r.batch_no?`${alMD(r.date)} · ${r.batch_no}번`:alMD(r.date),md,level:lbLevel3(lvl),pop:r.pop_elapsed||'—',total:r.total_time||'—',
+  return {date:lbDate(r.date),batch:r.batch_no?`${alMD(r.date)} · #${r.batch_no}`:alMD(r.date),md,level:lbLevel3(lvl),pop:r.pop_elapsed||'—',total:r.total_time||'—',
     loss:loss?loss+'%':'—',out:r.output_g?r.output_g+'g':'—'};
 }
 /* 로스팅 단계를 라벨에는 세 가지로만: 울트라 라이트·라이트 → 라이트 / 라이트-미디엄·미디엄·미디엄-다크 → 미디엄 / 다크 → 다크 */
@@ -630,7 +630,7 @@ function lbPlanAll(){
 }
 function lbRoastLabel(id){
   const r=(db.roasts||[]).find(x=>x.id===id);if(!r)return;
-  lbOpenPreview(`로스팅 라벨 · ${r.date}${r.batch_no?' · '+r.batch_no+'번':''}`,()=>[{type:'roast',d:lbRoastData(r),qty:1}]);
+  lbOpenPreview(`로스팅 라벨 · ${r.date}${r.batch_no?' · #'+r.batch_no:''}`,()=>[{type:'roast',d:lbRoastData(r),qty:1}]);
 }
 /* 진입점: [🧊 진공·냉동] (이미 냉동이면 수량 수정 창) / [🎁 나눔] */
 function lbVacFrz(kind,id){const r=lbVacRec(kind,id);if(!r)return;if(r.frozen)openFrozenEdit(kind,id);else lbVacOpen(kind,id,'frz');}

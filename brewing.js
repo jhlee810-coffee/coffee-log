@@ -310,7 +310,7 @@ function renderBrewLogs(){
       chainStr=`구매 원두`;
     }else{
       const rr=b.roast_id?db.roasts.find(r=>r.id===b.roast_id):null;   // 옛 기록의 roast_ref 글자 대신 로스팅 기록에서 통일 표기로 다시 만듦 (저장값은 그대로)
-      const rrTxt=rr?`${alMD(rr.date)}${rr.batch_no?' · '+rr.batch_no+'번':''} · ${roastInfoHtml(rr)}`:(b.roast_ref||'');
+      const rrTxt=rr?`${alMD(rr.date)}${rr.batch_no?' · #'+rr.batch_no:''} · ${roastInfoHtml(rr)}`:(b.roast_ref||'');
       chainStr=`${rrTxt?`<span>${rrTxt}</span> · `:''}레시피 <span>${b.recipe_name||'—'}</span>`;
     }
 
@@ -426,7 +426,7 @@ function updateRoastSel(beanName,selId){
       if(ae){const ps=toSec(r.pop_time),es=toSec(r.eject_time);if(ps>es&&(ae-es)>0)dtr=((ps-es)/(ae-es)*100).toFixed(1);}
     }
     const loss=r.loss_pct||(r.input_g&&r.output_g?((+r.input_g - +r.output_g)/+r.input_g*100).toFixed(1):'');
-    return`<option value="${r.id}" ${r.id===selId?'selected':''}>${alMD(r.date)}${r.batch_no?' · '+r.batch_no+'번':''}${roastInfoTxt(r)?' · '+roastInfoTxt(r):''}</option>`;   // 날짜는 로스팅 날짜 (통일 표기)
+    return`<option value="${r.id}" ${r.id===selId?'selected':''}>${alMD(r.date)}${r.batch_no?' · #'+r.batch_no:''}${roastInfoTxt(r)?' · '+roastInfoTxt(r):''}</option>`;   // 날짜는 로스팅 날짜 (통일 표기)
   }).join('');
 }
 

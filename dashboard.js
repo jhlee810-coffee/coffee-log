@@ -117,7 +117,7 @@ function renderDash(){
   const cupCard=`<div class="dash-card">
     <div class="dash-t">☕ 커피 한 잔 <span>${todayCups.length?`오늘 ${todayCups.length}잔`:'오늘 아직 기록 없음'}${avg7?` · 최근 7일 평균 ★${avg7}`:''}</span></div>
     ${hints}
-    ${lastCups.map(c=>`<div class="dash-line">${dashEsc(typeof dcSummary==='function'?dcSummary(c):c.date)}</div>`).join('')||'<div class="dash-empty">마신 커피를 별점으로 남겨 보세요</div>'}
+    ${lastCups.map(c=>typeof dcHomeCupHtml==='function'?dcHomeCupHtml(c):`<div class="dash-line">${dashEsc(c.date)}</div>`).join('')||'<div class="dash-empty">마신 커피를 별점으로 남겨 보세요</div>'}
     <button class="dash-btn" onclick="dashGoTab('dailycup')">☕ 커피 한 잔 기록하기</button></div>`;
 
   // ── 지금 마실 원두 (2026-11-17): 커피 한 잔의 추천과 같은 순서 (dcRanked) — 앞쪽 = 생두당 최고 배치(추천 8개와 동일), 뒤쪽 = 나머지 배치.

@@ -90,10 +90,10 @@ function updateBatchHint(dateChanged){
   const tmp={id:id||'__new',date,batch_no:bnEl.value,start_time:document.getElementById('f_rst').value,end_time:document.getElementById('f_ret').value};
   const g=batchGap(tmp);
   let txt='';
-  if(g)txt=g.from==='end'?`직전 ${g.prev.batch_no}번째 배치 끝 ${g.prev.end_time} → 이번 시작 ${tmp.start_time} · <b>${g.min}분 휴식</b>`
-                         :`직전 ${g.prev.batch_no}번째 배치 시작 ${g.prev.start_time} → 이번 시작 ${tmp.start_time} · <b>${g.min}분</b>`;
+  if(g)txt=g.from==='end'?`직전 #${g.prev.batch_no} 배치 끝 ${g.prev.end_time} → 이번 시작 ${tmp.start_time} · <b>${g.min}분 휴식</b>`
+                         :`직전 #${g.prev.batch_no} 배치 시작 ${g.prev.start_time} → 이번 시작 ${tmp.start_time} · <b>${g.min}분</b>`;
   const dup=sameDayRoasts(date,id).filter(o=>+o.batch_no===+bnEl.value&&bnEl.value);
-  if(dup.length)txt+=(txt?'<br>':'')+`⚠ 같은 날 ${bnEl.value}번 배치가 이미 있어요 (${roastAlias(dup[0])})`;
+  if(dup.length)txt+=(txt?'<br>':'')+`⚠ 같은 날 #${bnEl.value} 배치가 이미 있어요 (${roastAlias(dup[0])})`;
   document.getElementById('rf_gap').innerHTML=txt;
 }
 
@@ -263,7 +263,7 @@ function openRoastDetail(id){
     </div>
     ${(r.batch_no||r.start_time||r.end_time)?`<div class="ds">
       <div class="dstitle">시간 · 배치</div>
-      ${dr('배치 순서',r.batch_no?`그날 ${r.batch_no}번째`:'')}
+      ${dr('배치 순서',r.batch_no?`#${r.batch_no} (그날 ${r.batch_no}번째)`:'')}
       ${dr('시작 ~ 끝',(r.start_time||r.end_time)?`${r.start_time||'?'} ~ ${r.end_time||'?'}`:'')}
       ${(()=>{const g=batchGap(r);return g?dr(g.from==='end'?'직전 배치 후 휴식':'직전 배치 시작부터',`${g.min}분`):'';})()}
     </div>`:''}

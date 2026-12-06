@@ -172,8 +172,8 @@ function rbItemHtml(it,flat){
   const dm=md(it.date)||'날짜 없음';   // 날짜는 로스팅 날짜 (설명 없이 날짜만)
   const grpShop=it.grpShop;           // 묶음 제목에 이미 로스터리 칩이 있으면 항목에서는 같은 로스터리 칩을 또 안 붙임
   const head=flat
-    ?(own?roastAlias(r)+' '+dm+(r.batch_no?' · '+r.batch_no+'번':''):rbAlias(r)+' '+dm)   // 묶음 없이 보일 땐 원두 이름이 맨 앞
-    :own?dm+(r.batch_no?' · '+r.batch_no+'번':''):dm;
+    ?(own?roastAlias(r)+' '+dm+(r.batch_no?' · #'+r.batch_no:''):rbAlias(r)+' '+dm)   // 묶음 없이 보일 땐 원두 이름이 맨 앞
+    :own?dm+(r.batch_no?' · #'+r.batch_no:''):dm;
   const remain=it.held?(own?ownRemainG(r):boughtRemainG(r)):0;
   const metaH=own
     ?[roastInfoHtml(r),r.input_g&&r.output_g?rbEsc(`${r.input_g}→${r.output_g}g`):'',cups.length?rbEsc(`${cups.length}잔 ★${avg}`):'',rbEsc(giftText(r)),it.held?rbEsc(`잔량 ≈ ${remain}g`):''].filter(Boolean).join(' · ')

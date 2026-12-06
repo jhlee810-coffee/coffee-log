@@ -226,7 +226,7 @@ function nameAlias(name,beanId){
 /* 배치 이름 줄: "별칭 M/D · N번" (구간·모드·DTR·손실은 정보 줄 roastInfoHtml) — 배치 번호(#3)는 안 씀. 산 원두: rbNameHtml */
 function batchLabel(r){
   if(!r)return '';
-  return [roastAlias(r)+(r.date?' '+alMD(r.date):''),r.batch_no?r.batch_no+'번':''].filter(Boolean).join(' · ');
+  return [roastAlias(r)+(r.date?' '+alMD(r.date):''),r.batch_no?'#'+r.batch_no:''].filter(Boolean).join(' · ');
 }
 function batchLabelHtml(r){return alEsc(batchLabel(r));}
 function batchFullTxt(r){const i=roastInfoTxt(r);return batchLabel(r)+(i?' · '+i:'');}   // 한 줄로 써야 하는 곳(선택 목록 등): 이름 줄 + 정보 줄

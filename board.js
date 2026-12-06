@@ -25,7 +25,7 @@ function bdFamily(b){return b.group_name?(db.beans||[]).filter(x=>x.group_name==
 function bdRoastsOf(fam){const ids=new Set(fam.map(x=>x.id)),nm=new Set(fam.map(x=>x.name));return (db.roasts||[]).filter(r=>r.bean_id?ids.has(r.bean_id):nm.has(r.bean_name));}
 function bdCupMap(){const m={};(db.dailycups||[]).forEach(c=>{const id=c.bean_info&&c.bean_info.roast_id;if(id)(m[id]=m[id]||[]).push(c);});Object.values(m).forEach(a=>a.sort((x,y)=>(x.date||'').localeCompare(y.date||'')));return m;}
 const bdStars=a=>a.map(c=>+c.stars).filter(v=>v>0);
-function bdBatchTxt(r){return [alMD(r.date),r.batch_no?r.batch_no+'번':''].filter(Boolean).join(' · ');}   // 이름 줄: M/D · N번 (구간·모드·DTR·손실은 정보 줄)
+function bdBatchTxt(r){return [alMD(r.date),r.batch_no?'#'+r.batch_no:''].filter(Boolean).join(' · ');}   // 이름 줄: M/D · N번 (구간·모드·DTR·손실은 정보 줄)
 
 /* ── 그림 조각 ── */
 function bdBar(v,max){return `<span class="bd-bar"><i style="width:${v==null?0:Math.round(v/(max||5)*100)}%"></i></span>`;}
@@ -45,7 +45,7 @@ function bdEasyLines(rid){   // 쉬운 커핑: "이 배치 승(단맛)" 한 줄�
     if(rec.kind==='brew'){const ch=(rec.changed||[]).join('·');out.push(`쉬운 커핑(브루잉 비교 ${alMD(rec.date)}): ${fin==='same'?'비슷함':'최종 '+fin+' 잔'}${ch?' · 바꾼 것 '+ch:''}`);return;}
     const o=k==='A'?'B':'A',res=fin===k?'이 배치 승':fin==='same'?'비김':'이 배치 패';
     const wins=(typeof EC_QS!=='undefined'?EC_QS:[]).filter(q=>q.key!=='final'&&!q.flaw&&pk[q.key]===k).map(q=>q.label);
-    const otherName=rec[o]?ecAl(rec[o])+(rec[o].roast_id?(()=>{const r2=(db.roasts||[]).find(x=>x.id===rec[o].roast_id);return r2?' '+alMD(r2.date)+(r2.batch_no?' · '+r2.batch_no+'번':''):'';})():''):'';
+    const otherName=rec[o]?ecAl(rec[o])+(rec[o].roast_id?(()=>{const r2=(db.roasts||[]).find(x=>x.id===rec[o].roast_id);return r2?' '+alMD(r2.date)+(r2.batch_no?' · #'+r2.batch_no:''):'';})():''):'';
     out.push(`쉬운 커핑 ${alMD(rec.date)}: ${res}${wins.length?`(${wins.join('·')})`:''}${otherName?' · 상대 '+otherName:''}`);
   });
   return out;
@@ -103,7 +103,7 @@ function bdBeanHtml(){
     const tt=r.total_time?r.total_time+(r.eject_time?`(잔여 ${r.eject_time})`:''):'';
     const l2=[roastInfoHtml(r),tt?bdE(tt):''].filter(Boolean).join(' · ');   // 구간 · 모드 · DTR · 손실 (통일 정보 줄) · 시간
     const easy=open?bdEasyLines(r.id):[];
-    return `<div class="bd-b${open?' open':''}"><div class="bd-b1" onclick="bdToggle('${r.id}')"><div class="bd-bt"><b>${bdE([alMD(r.date),r.batch_no?r.batch_no+'번':''].filter(Boolean).join(' · '))}</b>${roastHeld(r)?ageHtml(r):`<span class="rst-bdg">${roastStateLabel(r.stock_state)}</span>`}</div>
+    return `<div class="bd-b${open?' open':''}"><div class="bd-b1" onclick="bdToggle('${r.id}')"><div class="bd-bt"><b>${bdE([alMD(r.date),r.batch_no?'#'+r.batch_no:''].filter(Boolean).join(' · '))}</b>${roastHeld(r)?ageHtml(r):`<span class="rst-bdg">${roastStateLabel(r.stock_state)}</span>`}</div>
       <div class="bd-bd">${l2}</div>
       <div class="bd-bc">${cups.length?`☕ ${cups.length}잔 · ★${bdF(avg)} <span class="bd-dots">${st.map(v=>'<i class="s'+v+'">'+v+'</i>').join('')}</span>${roastHeld(r)?'':` <span class="dim">· ${roastStateLabel(r.stock_state)}</span>`}`:(roastHeld(r)?'<span class="dim">아직 안 마셨어요</span>':`<span class="dim">${roastStateLabel(r.stock_state)} · 마신 기록 없음</span>`)}</div></div>
       ${open?`<div class="bd-bx">${bdCupsNewest(cups).map(bdCupLine).join('')||'<div class="bd-cup dim">시음 기록 없음</div>'}${easy.map(t=>`<div class="bd-easy">⚖️ ${bdE(t)}</div>`).join('')}</div>`:''}</div>`;}).join('');

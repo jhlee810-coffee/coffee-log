@@ -161,7 +161,7 @@ function dcSnapInfoParts(s){   // 내 로스팅 스냅샷 → 정보 줄 조각 
 }
 function dcSnapInfoHtml(s,opt){const p=dcSnapInfoParts(s);return p?roastInfoPartsHtml(p,opt):'';}
 function dcSnapInfoTxt(s,opt){const p=dcSnapInfoParts(s);return p?roastInfoPartsTxt(p,opt):'';}
-function dcHeadParts(s){const d=dcRoastDateOf(s),n=dcBatchNo(s);return [d?dcMD(d):'',n?n+'번':''].filter(Boolean).join(' · ');}   // "11/10 · 3번" (산 원두는 "11/7")
+function dcHeadParts(s){const d=dcRoastDateOf(s),n=dcBatchNo(s);return [d?dcMD(d):'',n?'#'+n:''].filter(Boolean).join(' · ');}   // "11/10 · 3번" (산 원두는 "11/7")
 function dcBatchSuffix(s){   // 별칭 뒤에 붙는 말 (한 줄): "11/10 · 3번 · 미디엄 · 모드 2 · DTR 12% · 손실 11.3%"
   const i=dcSnapInfoTxt(s),h=dcHeadParts(s);return [h,i].filter(Boolean).join(' · ');
 }
@@ -250,7 +250,10 @@ function dcRopHtml(r){   // 디게싱 '덜 됨' 기록의 의견은 흐리게
 function dcSummary(r){
   const s=r.bean_info||{};
   const head=`${dcHeadTxt(s)} · ${dcMD(r.date)} 마신 잔${r.degas_days!=null?` · ${r.degas_days}일째에 마심`:''}`;
-  const parts=[head,dcStars(r.stars)];
+  return head+' · '+dcEvalTxt(r);
+}
+function dcEvalTxt(r){   // 평가 부분만 (★ · 단맛 · 산미 · 향 · 문제 · 식으면 · 추출)
+  const parts=[dcStars(r.stars)];
   if(r.sweet)parts.push('단맛'+r.sweet);
   if(r.acidity)parts.push(r.acidity);
   if(r.aroma)parts.push(r.aroma.replace('★ ','')+(r.notes_felt&&r.notes_felt.length?`(${r.notes_felt.join(', ')})`:''));
@@ -264,6 +267,13 @@ function dcSummary(r){
   if(r.cool&&r.cool.length)parts.push('식으면 '+r.cool.join(', '));
   if(dcExtTxt(r))parts.push(dcExtTxt(r));
   return parts.join(' · ');
+}
+function dcHomeCupHtml(r){   // 홈 '커피 한 잔' 한 잔: [12/2 마신 잔 · 25일째] / 이름 11/7 · #1 / 구간 · 모드 · DTR · 손실 / ★ 평가(강조색) / "한 줄 평가"
+  const s=r.bean_info||{},I=dcInfo(r),info=I.kind==='own'?dcSnapInfoHtml(s):'';
+  const ev=dcEvalTxt(r),memo=String(r.memo||'').trim();
+  return `<div class="dh-cup"><div class="dh-top"><span class="dh-date">${dcEsc(dcMD(r.date))} 마신 잔${r.degas_days!=null?' · '+r.degas_days+'일째':''}</span>${earlyBadge(r)}${r.rest_ok==='less'?' <small class="dc-less">(디게싱 덜 됨)</small>':''}</div>
+    <div class="dh-name">${dcHeadHtml(s,true)}</div>${info?`<div class="dh-info">${info}</div>`:''}
+    <div class="dh-eval">${dcEsc(ev)}</div>${memo?`<div class="dh-memo">“${dcEsc(memo)}”</div>`:''}</div>`;
 }
 function dcSortedRecords(){
   return dcList().slice().sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:(b.created_at||0)-(a.created_at||0));
@@ -981,7 +991,8 @@ function dcListLine(r){
   const s=r.bean_info||{},I=dcInfo(r),rd=s.roast_date||(I.roast&&I.roast.date)||'';
   const ex=dcExtLabel(r.extraction),pr=[...(r.bad||[]),...dcIssList(r)];
   const rest=[r.degas_days!=null?r.degas_days+'일째':'',r.stars?'★'+r.stars:'',r.sweet?'단맛'+r.sweet:'',ex?'추출 '+ex:'',pr.length?'문제 '+pr.join(', '):''].filter(Boolean).join(' · ');
-  return `${dcNameLink(r)}${rd?' '+dcEsc(dcMD(rd)):''}${rest?' · '+dcEsc(rest):''}${r.rest_ok==='less'?' <small class="dc-less">(디게싱 덜 됨)</small>':''}`;
+  const inf=I.kind==='own'?dcSnapInfoHtml(s,{zone:false}):'';   // 그날 마신 원두 상태: 모드 · DTR · 손실
+  return `${dcNameLink(r)}${rd?' '+dcEsc(dcMD(rd)):''}${inf?' · '+inf:''}${rest?' · '+dcEsc(rest):''}${r.rest_ok==='less'?' <small class="dc-less">(디게싱 덜 됨)</small>':''}`;
 }
 function dcListDetail(r){
   const brief=dcBrief(r).replace(/^★\d+( · )?/,''),bf=dcBrewFull(r.brew);
