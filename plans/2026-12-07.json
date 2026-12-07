@@ -1,0 +1,96 @@
+{
+ "date": "2026-12-07",
+ "version": 1,
+ "items": [
+  {
+   "bean_id": "mppb2wiqjww",
+   "bean": "케냐 카루만디 AA",
+   "mode": 8,
+   "dtr": 12,
+   "ej": null,
+   "input_g": 120,
+   "gift": false,
+   "note": "다크 · 자동 배출 · 목표 손실률 15% 안팎"
+  },
+  {
+   "bean_id": "mv1wqlg62rr",
+   "bean": "과테말라 라 벤디시온 2026",
+   "mode": 8,
+   "dtr": 12,
+   "ej": null,
+   "input_g": 120,
+   "gift": false,
+   "note": "다크 · 자동 배출 · 목표 손실률 15% 안팎"
+  },
+  {
+   "bean_id": "mv1wir3tnhd",
+   "bean": "케냐 카구모 AA",
+   "mode": 2,
+   "dtr": 12,
+   "ej": 10,
+   "input_g": 120,
+   "gift": true,
+   "note": "지인 · 목표 손실률 11.5~12%"
+  },
+  {
+   "bean_id": "mv1wir3tnhd",
+   "bean": "케냐 카구모 AA",
+   "mode": 2,
+   "dtr": 12,
+   "ej": 10,
+   "input_g": 120,
+   "gift": false,
+   "note": "집 · 목표 손실률 11.5~12%"
+  },
+  {
+   "bean_id": "mv1wir3tnhd",
+   "bean": "케냐 카구모 AA",
+   "mode": 2,
+   "dtr": 12,
+   "ej": null,
+   "input_g": 120,
+   "gift": false,
+   "note": "집 · 자동 배출 · 목표 손실률 12% 안팎"
+  },
+  {
+   "bean_id": "mw1eyk1z4jo",
+   "bean": "에티오피아 합타무 페카두 아가 고로 워시드",
+   "mode": 1,
+   "dtr": 12,
+   "ej": 15,
+   "input_g": 120,
+   "gift": true,
+   "note": "지인 · 목표 손실률 12%"
+  },
+  {
+   "bean_id": "mw1eyk1z4jo",
+   "bean": "에티오피아 합타무 페카두 아가 고로 워시드",
+   "mode": 1,
+   "dtr": 12,
+   "ej": 15,
+   "input_g": 120,
+   "gift": false,
+   "note": "집 · 목표 손실률 12%"
+  },
+  {
+   "bean_id": "mx5cakzscez",
+   "bean": "에티오피아 시다마 하메쇼 보로나 가라 솔레 페이셜 압도쉬 PG1 블랙 허니",
+   "mode": 1,
+   "dtr": 12,
+   "ej": null,
+   "input_g": 120,
+   "gift": false,
+   "note": "집(테스트) · 1팝 보고 일찍 · 목표 손실률 11% 쪽"
+  },
+  {
+   "bean_id": "mx5cakzscez",
+   "bean": "에티오피아 시다마 하메쇼 보로나 가라 솔레 페이셜 압도쉬 PG1 블랙 허니",
+   "mode": 1,
+   "dtr": 12,
+   "ej": null,
+   "input_g": 120,
+   "gift": false,
+   "note": "집(테스트) · 앞 배치보다 20~30초 늦게 · 목표 손실률 12.5% 쪽"
+  }
+ ]
+}
