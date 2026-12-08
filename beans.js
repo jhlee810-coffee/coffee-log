@@ -466,7 +466,7 @@ function openBeanForm(id){
   document.getElementById('f_bde').value=String(b.density!=null&&b.density!==''?Math.round(+b.density):BEAN_DENSITY_DEFAULT);
   if(id&&b.id){
     document.getElementById('f_bn').value=b.name||'';
-    const _auto=alMaps().b[b.id]||'';document.getElementById('f_bal').value=b.alias||_auto;document.getElementById('f_bal').dataset.auto=_auto;   // 자동 별칭을 미리 채워서 일부만 고칠 수 있게 (2026-12-06)
+    const _auto=beanAlias({...b,alias:''});document.getElementById('f_bal').value=b.alias||_auto;document.getElementById('f_bal').dataset.auto=_auto;   // 자동 별칭을 미리 채워서 일부만 고칠 수 있게 (2026-12-06)
     document.getElementById('f_bal').placeholder='비우면 자동';
     document.getElementById('f_br').value=b.region||'';
     document.getElementById('f_bv').value=b.variety||'';

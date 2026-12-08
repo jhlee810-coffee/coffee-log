@@ -205,7 +205,7 @@ function rbToggleDone(id){
 /* ── 등록 / 수정 폼 ── */
 function openRbForm(id){
   const b=id?rbList().find(x=>x.id===id):null;
-  _rbForm=b?{...b}:{name:'',roastery:(rbRoasteries()[0]||''),roast_date:'',buy_date:today(),origin:'',process:'',level:'',weight_g:200,price:'',cup_notes:'',memo:'',status:RB_STATUS_ON};
+  _rbForm=b?{...b,_autoAl:rbAlias({...b,alias:''})}:{name:'',roastery:(rbRoasteries()[0]||''),roast_date:'',buy_date:today(),origin:'',process:'',level:'',weight_g:200,price:'',cup_notes:'',memo:'',status:RB_STATUS_ON};
   _rbForm._id=id||'';
   rbRenderForm();openMo('moRbForm');
 }
@@ -222,7 +222,7 @@ function rbRenderForm(){
       ${roasteries?`<div class="dc-chips" style="margin-bottom:6px">${roasteries}</div>`:''}
       <input class="inp" placeholder="목록에 없으면 새로 입력 (다음부터 목록에 나옴)" value="${rbEsc(f.roastery)}" oninput="_rbForm.roastery=this.value"></div>
     <div class="fg"><label class="fl">별칭 <span class="fl-hint">비우면 자동 · 직접 고치면 그대로 둠</span></label>
-      <input class="inp" placeholder="${rbEsc(f._id&&rbList().find(x=>x.id===f._id)?(alMaps().r[f._id]||''):'예: 에티-야예-W')}" value="${rbEsc(f.alias||'')}" oninput="_rbForm.alias=this.value"></div>
+      <input class="inp" placeholder="${f._autoAl?'비우면 자동':'예: 에티-야예-W'}" value="${rbEsc(f.alias||f._autoAl||'')}" oninput="_rbForm.alias=this.value"></div>
     <div class="fg"><label class="fl">로스팅 날짜 * <span class="fl-hint">봉투에 적힌 날짜</span></label>
       <input class="inp" type="date" value="${rbEsc(f.roast_date)}" oninput="_rbForm.roast_date=this.value" onchange="_rbForm.roast_date=this.value"></div>
     <div class="fg"><label class="fl">로스터리 권장 숙성 <span class="fl-hint">왼쪽 = 시음 시작일(비우면 7), 오른쪽 = 끝(비우면 28) · 최적기는 시작+5~7일 (내 기록으로 조정)</span></label>
@@ -261,7 +261,7 @@ function rbSave(){
   if(!f.name.trim()){alert('원두 이름을 넣어 주세요.');return;}
   if(!f.roastery.trim()){alert('로스터리를 넣어 주세요.');return;}
   if(!f.roast_date){alert('로스팅 날짜를 넣어 주세요. (디개싱 일수 계산에 필요해요)');return;}
-  const data={id:f._id||('rb_'+genId()),name:f.name.trim(),alias:(f.alias||'').trim(),roastery:canonShop(f.roastery),roast_date:f.roast_date,buy_date:f.buy_date||'',
+  const data={id:f._id||('rb_'+genId()),name:f.name.trim(),alias:(()=>{const v=(f.alias||'').trim();return v&&v!==(f._autoAl||'')?v:'';})(),roastery:canonShop(f.roastery),roast_date:f.roast_date,buy_date:f.buy_date||'',
     origin:f.origin||'',process:f.process||'',level:f.level||'',weight_g:f.weight_g?String(f.weight_g):'',price:f.price||'',
     cup_notes:(f.cup_notes||'').trim(),memo:(f.memo||'').trim(),status:f.status||RB_STATUS_ON,decaf:!!f.decaf,rest_min:String(parseInt(f.rest_min)||''),rest_max:String(parseInt(f.rest_max)||'')};
   const list=rbList();const i=list.findIndex(x=>x.id===data.id);
