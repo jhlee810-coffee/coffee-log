@@ -53,43 +53,59 @@ const fmtG1=v=>{const n=parseFloat(v);return isNaN(n)?'':String(+n.toFixed(1));}
 function setFrozen(kind,id,on,info){
   const rec=frozenRec(kind,id);if(!rec)return false;
   if(on===undefined)on=!rec.frozen;
-  if(on){rec.frozen=today();if(info&&info.g)rec.frozen_g=fmtG1(info.g);if(info&&info.qty)rec.frozen_qty=String(info.qty);
+  if(on){rec.frozen=today();if(info&&info.g)rec.frozen_g=fmtG1(info.g);if(info&&info.qty)rec.frozen_qty=String(info.qty);delete rec.frozen_list;
     if(info&&+info.last>0)rec.frozen_last=fmtG1(info.last);else delete rec.frozen_last;}
-  else{delete rec.frozen;delete rec.frozen_g;delete rec.frozen_qty;delete rec.frozen_last;}
+  else{delete rec.frozen;delete rec.frozen_g;delete rec.frozen_qty;delete rec.frozen_last;delete rec.frozen_list;}
   saveDB();frozenRefresh();
   return true;
 }
 /* 냉동 봉지 하나 추가 (2026-12-09): 한 봉지씩 재서 출력할 때마다 호출. 이미 냉동한 배치면 냉동한 날은 그대로 두고 봉지만 더함.
-   저장 구조(한 봉지 g + 자투리 1봉)에 맞추려고 무게별 개수를 세서 정리: 무게가 1종류면 전부 꽉 찬 봉지, 2종류인데 한쪽이 1봉이면 그쪽이 자투리.
-   3종류 이상이거나 두 무게가 모두 2봉 이상이면 정확히 못 담아서 exact=false (봉지 수는 맞고 무게 합만 근사). '다 마심'·나눔으로 정리된 배치도 냉동 봉지가 생기면 다시 보유 중으로 돌림 */
+   저장 구조(한 봉지 g + 자투리 1봉)로 담을 수 있으면 그대로 (무게 1종류, 또는 2종류인데 한쪽이 1봉). 20.1g·20.2g처럼 무게가 여러 가지 섞여 담을 수 없으면
+   `frozen_list`(봉지별 g를 쉼표로, 큰 것부터. 예 "20.2,20.1,20.1,5")에 전부 적고 frozen_qty=봉지 수, frozen_g=가장 많은 무게. frozen_list 가 있으면 그게 기준.
+   '다 마심'·나눔으로 정리된 배치도 냉동 봉지가 생기면 다시 보유 중으로 돌림 */
+function frozenList(rec){   // 처음 냉동한 봉지들의 g (큰 것부터)
+  if(!rec||!rec.frozen)return [];
+  if(rec.frozen_list)return String(rec.frozen_list).split(',').map(parseFloat).filter(x=>x>0).sort((a,b)=>b-a);
+  const n=+rec.frozen_qty||0;if(!(n>0))return [];
+  const last=parseFloat(rec.frozen_last)||0,fg=parseFloat(rec.frozen_g)||0,out=[];
+  for(let i=0;i<n-(last>0?1:0);i++)out.push(fg);if(last>0)out.push(last);
+  return out;
+}
 function frozenAddBag(kind,id,g){
   const rec=frozenRec(kind,id);g=parseFloat(fmtG1(g));if(!rec||!(g>0))return null;
   const m={},add=(x,c)=>{const k=fmtG1(x);if(k&&c>0)m[k]=(m[k]||0)+c;};
-  if(rec.frozen&&+rec.frozen_qty>0){const n=+rec.frozen_qty,last=parseFloat(rec.frozen_last)||0;add(rec.frozen_g,n-(last>0?1:0));add(last,last>0?1:0);}
+  frozenList(rec).forEach(x=>add(x,1));
   add(g,1);
   const keys=Object.keys(m).sort((a,b)=>m[b]-m[a]||(+b)-(+a)),qty=keys.reduce((s,k)=>s+m[k],0);let full,last=0,exact=true;
   if(keys.length===1)full=keys[0];
   else if(keys.length===2&&(m[keys[1]]===1||m[keys[0]]===1)){const one=m[keys[1]]===1?keys[1]:keys[0];last=one;full=keys.find(k=>k!==one);}
-  else{exact=false;full=keys[0];last=keys.find(k=>k!==full&&k===fmtG1(g))||keys[1];}   // 정확히 못 담음: 가장 많은 무게 + 이번 봉지(또는 다음으로 많은 것)
+  else{exact=false;full=keys[0];}   // 담을 수 없는 구성 → frozen_list 로 기록
   if(!rec.frozen)rec.frozen=today();
   rec.frozen_g=full;rec.frozen_qty=String(qty);if(+last>0)rec.frozen_last=fmtG1(last);else delete rec.frozen_last;
+  if(exact)delete rec.frozen_list;
+  else rec.frozen_list=keys.flatMap(k=>Array(m[k]).fill(k)).sort((a,b)=>b-a).join(',');
   if(frozenKind(rec)==='roast'){if(rec.stock_state==='done'||rec.stock_state==='gift')rec.stock_state='';}
   else if(typeof RB_STATUS_DONE!=='undefined'&&rec.status===RB_STATUS_DONE)rec.status=RB_STATUS_ON;
   saveDB();frozenRefresh();
-  return {exact,qty,text:frozenText(rec).replace('🧊 ','')};
+  return {exact:true,qty,text:frozenText(rec).replace('🧊 ','')};
 }
 /* 남은 냉동 봉지 구성 {fullLeft, fullG, lastLeft, lastG, left} — 수량 없이 얼린 옛 기록은 null */
 function frozenBags(rec){
   const n=+(rec&&rec.frozen_qty)||0;if(!rec||!rec.frozen||!(n>0))return null;
+  if(rec.frozen_list){   // 봉지별 무게가 다른 경우: 마신 봉지는 무거운 것부터 빠진다고 침
+    const rest=frozenList(rec).slice(frozenDrunk(rec)),groups=[];
+    rest.forEach(x=>{const k=fmtG1(x),gr=groups.find(y=>y[0]===k);if(gr)gr[1]++;else groups.push([k,1]);});
+    return {fullLeft:rest.length,fullG:rest[0]||0,lastLeft:0,lastG:0,left:rest.length,groups,weight:+rest.reduce((s,x)=>s+x,0).toFixed(1)};
+  }
   const lastG=parseFloat(rec.frozen_last)||0,hasLast=lastG>0,nFull=n-(hasLast?1:0),d=frozenDrunk(rec);
   const fullLeft=Math.max(0,nFull-d),lastLeft=hasLast&&d<=nFull?1:0;
   return {fullLeft,fullG:parseFloat(rec.frozen_g)||0,lastLeft,lastG,left:fullLeft+lastLeft};
 }
-function frozenWeightG(rec){const B=frozenBags(rec);return B?+(B.fullLeft*B.fullG+B.lastLeft*B.lastG).toFixed(1):null;}   // 남은 냉동 봉지 무게 합
+function frozenWeightG(rec){const B=frozenBags(rec);return B?(B.weight!=null?B.weight:+(B.fullLeft*B.fullG+B.lastLeft*B.lastG).toFixed(1)):null;}   // 남은 냉동 봉지 무게 합
 function frozenText(rec){   // "🧊 냉동 3봉 · 20g×2 + 14.5g×1"
   if(!rec||!rec.frozen)return '';
   const B=frozenBags(rec);if(!B)return '🧊 냉동 중';
-  const parts=[];if(B.fullLeft>0)parts.push(`${fmtG1(B.fullG)}g×${B.fullLeft}`);if(B.lastLeft>0)parts.push(`${fmtG1(B.lastG)}g×1`);
+  const parts=B.groups?B.groups.map(([g,c])=>`${g}g×${c}`):[];if(!B.groups){if(B.fullLeft>0)parts.push(`${fmtG1(B.fullG)}g×${B.fullLeft}`);if(B.lastLeft>0)parts.push(`${fmtG1(B.lastG)}g×1`);}
   return `🧊 냉동 ${B.left}봉`+(parts.length?' · '+parts.join(' + '):'');
 }
 /* 커피 한 잔을 새로 저장한 뒤 부름: 냉동 배치의 봉지가 다 떨어졌으면 냉동 표시를 자동으로 풀어 줌 */
@@ -124,6 +140,7 @@ function fzRender(){
     <div class="lb-l" style="margin-top:8px">자투리 g <span>— 0이면 자투리 봉지 없음</span></div>
     <div class="lb-rem"><button onclick="fzRem(-1)">−1</button><button onclick="fzRem(-0.1)">−0.1</button><div class="lb-remv">${fmtG1(f.rem||0)||0}g</div><button onclick="fzRem(0.1)">+0.1</button><button onclick="fzRem(1)">+1</button></div>
     <div class="lb-sum">${full>0?fmtG1(f.g)+'g×'+full:''}${full>0&&f.rem>0?' + ':''}${f.rem>0?fmtG1(f.rem)+'g':''}${full>0||f.rem>0?`${full>0?' = '+fmtG1(tot)+'g':''} · 총 ${full+(f.rem>0?1:0)}봉`:'봉지를 넣어 주세요'}</div>
+    ${rec.frozen_list?`<div class="lb-frz" style="margin-bottom:8px">봉지별 무게가 달라요: <b>${esc(frozenText(rec).replace(/^🧊 냉동 \d+봉 · /,''))}</b><br><span>숫자만 바꿔 저장하면 위 입력(한 봉지 g + 자투리) 구성으로 다시 기록돼요. 그대로 두려면 [닫기]. 봉지를 더하려면 ➕ 봉지 추가</span></div>`:''}
     <div class="lb-frz" style="margin-bottom:10px">한 잔 기록을 저장하면 남은 봉지가 자동으로 1씩 줄어요(꽉 찬 봉지부터). 숫자가 안 맞으면 여기서 고치세요. 모두 0으로 저장하면 냉동이 풀려요.</div>
     <div class="fa" style="flex-wrap:wrap"><button class="btn2" onclick="closeMo('moFrz')">닫기</button>
       <button class="btn2" onclick="fzAddBag('${f.kind}','${f.id}')">➕ 봉지 추가</button>
@@ -139,6 +156,7 @@ function fzSave(kind,id){
   if(full>0&&!(g>0)){alert('한 봉지 g를 넣어 주세요.');return;}
   if(L===0){closeMo('moFrz');setFrozen(kind,id,false);return;}
   if(g>0)rec.frozen_g=fmtG1(g);
+  delete rec.frozen_list;   // 여기서 저장하면 (한 봉지 g + 자투리) 구성으로 다시 기록
   rec.frozen_qty=String(frozenDrunk(rec)+L);   // 마신 만큼 더해 저장 → 남은 수가 입력값이 됨 (꽉 찬 봉지부터 마신 것으로 침)
   if(rem>0)rec.frozen_last=fmtG1(rem);else delete rec.frozen_last;
   saveDB();closeMo('moFrz');frozenRefresh();

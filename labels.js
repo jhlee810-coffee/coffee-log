@@ -492,12 +492,13 @@ async function lbRenderAll(){
 /* ── 소분 (진공·냉동 / 나눔) — 2026-11-12 ──
    _lb.vac = {mode:'frz'|'gift', kind:'roast'|'rb', id, g(한 봉지 g), nfull(냉동: 꽉 찬 봉지 수, 0 가능), rem(냉동: 자투리 g, 0.1 단위), remEdited, qty(나눔 장수), all(나눔 전량), remain(앱이 추정한 남은 양, 0.1g), norec(다시 출력: 새로 냉동 기록은 안 만들지만, 이미 냉동한 배치면 출력한 구성으로 냉동 기록을 맞춤)}
    2026-12-02: 냉동은 총량을 입력받지 않음 — 한 봉지 g · 꽉 찬 봉지 수 · 자투리 g 를 넣으면 총량은 계산. 자투리(>0)는 마지막 봉지에 합치지 않고 별도 봉지·별도 라벨 1장. 무게는 소수점 첫째 자리까지 */
-const LB_FRZ_G=[10,12,15,17,18,20,25], LB_GIFT_G=[20,50,100,150,200];
+const LB_FRZ_G=[5,10,12,15,17,18,20,25], LB_GIFT_G=[20,50,100,150,200];
 function lbVacRec(kind,id){return kind==='rb'?(typeof rbList==='function'?rbList():[]).find(x=>x.id===id):(db.roasts||[]).find(x=>x.id===id);}
 const lbR1=x=>+(+x||0).toFixed(1);
 function lbVacRemStart(v){return Math.max(0,lbR1(v.remain-v.g*v.nfull));}   // 자투리 시작값 = 앱이 추정한 남은 양 − 한 봉지 g × 봉지 수 (0.1g 단위, 0보다 작으면 0)
 const lbOneMode=v=>v&&v.mode==='frz'&&!v.bulk;   // 냉동 "한 봉지씩" (2026-12-09): 봉지 하나 재서 1장 출력 → 냉동 기록에 1봉 추가. 남은 걸 다시 재서 반복
 function lbVacPlan(v){   // 봉지 계획. 냉동: 꽉 찬 봉지 nfull개 + 자투리 1봉(>0일 때) / 나눔: 한 봉지 g × 장수
+  if(v.fixed){const n=v.fixed.reduce((s,x)=>s+x.qty,0),t=lbR1(v.fixed.reduce((s,x)=>s+x.g*x.qty,0));return {bags:v.fixed,n,total:t,g:v.fixed[0].g,nfull:n,rem:0,fixed:true};}   // 봉지별 무게가 다른 냉동 기록의 라벨 다시: 기록 그대로
   if(lbOneMode(v)){const g=lbR1(v.one);return {bags:g>0?[{g,qty:1}]:[],n:g>0?1:0,total:g>0?g:0,g,nfull:1,rem:0,one:true};}
   if(v.mode==='frz'){
     const g=lbR1(v.g)||15,n=Math.max(0,Math.floor(+v.nfull||0)),rem=Math.max(0,lbR1(v.rem));
@@ -514,6 +515,7 @@ function lbVacJobs(v){
 }
 function lbVacSumText(v){
   const pl=lbVacPlan(v),rem=lbR1(v.remain);
+  if(pl.fixed)return `${pl.bags.map(b=>fmtG1(b.g)+'g×'+b.qty).join(' + ')} = ${fmtG1(pl.total)}g · 총 ${pl.n}봉<br><span>냉동 기록 그대로 다시 출력해요 (기록은 바뀌지 않아요)</span>`;
   if(pl.one){
     if(!pl.n)return '이번 봉지 g를 넣어 주세요'+(v.msg?`<br><span class="lb-ok">${v.msg}</span>`:'');
     const rec=lbVacRec(v.kind,v.id),have=rec&&rec.frozen&&frozenText(rec)?frozenText(rec).replace('🧊 ',''):'';
@@ -529,16 +531,18 @@ function lbVacSumText(v){
 }
 function lbVacOptsHtml(v){
   const chips=(list,sel,fn)=>list.map(g=>`<button class="${sel===g?'on':''}" onclick="${fn}(${g})">${g}g</button>`).join('');
+  if(v.fixed)return `<div class="lb-sum">${lbVacSumText(v)}</div>`;
   if(lbOneMode(v)){
     const rec=lbVacRec(v.kind,v.id),have=rec&&rec.frozen&&frozenText(rec)?frozenText(rec):'';
     return `${v.canBulk?`<div class="lb-seg"><button class="on">한 봉지씩</button><button onclick="lbVacSet('bulk',1)">한꺼번에</button></div>`:''}
     ${have?`<div class="lb-have">${lbEsc(have)}${rec.frozen?` · ${lbEsc(alMD(rec.frozen))} 냉동`:''}</div>`:''}
-    <div class="lb-l">이번 봉지 g <span>— 재서 넣고 출력 → 진공 포장 → 남은 걸 다시 재서 다음 봉지 (앱 추정 남은 양 ≈ ${fmtG1(v.remain)||0}g, 참고만)</span></div>
+    <div class="lb-l">이번 봉지 g <span>— 0.1g 단위까지 (예: 20.1) · 재서 넣고 출력 → 진공 포장 → 남은 걸 다시 재서 다음 봉지 (앱 추정 남은 양 ≈ ${fmtG1(v.remain)||0}g, 참고만)</span></div>
     <div class="lb-chips">${chips(LB_FRZ_G,lbR1(v.one),"lbVacG")}</div>
     <div class="lb-rem" style="margin-top:8px"><button onclick="lbVacSet('oned',-1)">−1</button><button onclick="lbVacSet('oned',-0.1)">−0.1</button><input class="lb-remi" id="lbOne" type="number" inputmode="decimal" step="0.1" min="0" value="${v.one?fmtG1(v.one):''}" placeholder="g" onchange="lbVacSet('one',this.value)"><button onclick="lbVacSet('oned',0.1)">+0.1</button><button onclick="lbVacSet('oned',1)">+1</button></div>
     <div class="lb-sum">${lbVacSumText(v)}</div>`;
   }
-  if(v.mode==='frz')return `${v.canBulk?`<div class="lb-seg"><button onclick="lbVacSet('bulk',0)">한 봉지씩</button><button class="on">한꺼번에</button></div>`:''}<div class="lb-l">한 봉지 g</div><div class="lb-chips">${chips(LB_FRZ_G,v.g,"lbVacG")}</div>
+  if(v.mode==='frz')return `${v.canBulk?`<div class="lb-seg"><button onclick="lbVacSet('bulk',0)">한 봉지씩</button><button class="on">한꺼번에</button></div>`:''}<div class="lb-l">한 봉지 g <span>— 0.1g 단위로 직접 입력할 수 있어요</span></div><div class="lb-chips">${chips(LB_FRZ_G,v.g,"lbVacG")}</div>
+    <div class="lb-step lb-one" style="margin-top:6px"><input type="number" inputmode="decimal" step="0.1" min="0" value="${fmtG1(v.g)}" placeholder="g (예: 20.1)" onchange="lbVacSet('g',this.value)"></div>
     <div class="lb-l" style="margin-top:10px">꽉 찬 봉지 수 <span>— 0개도 가능</span></div>
     <div class="lb-step lb-big"><button onclick="lbVacSet('nfull',${v.nfull-1})">−</button><input id="lbNFull" type="number" inputmode="numeric" min="0" max="99" value="${v.nfull}" onchange="lbVacSet('nfull',this.value)"><button onclick="lbVacSet('nfull',${v.nfull+1})">+</button></div>
     <div class="lb-l" style="margin-top:10px">자투리 g <span>— 앱 추정 남은 양 ≈ ${fmtG1(v.remain)||0}g</span></div>
@@ -607,7 +611,7 @@ function lbApplyVac(){
   const pl=lbVacPlan(v);if(!pl.n)return '';
   const rec=lbVacRec(v.kind,v.id);if(!rec)return '';
   if(v.norec){   // [🏷 라벨 다시]: 이미 냉동한 배치면 "출력물이 가장 정확"하니 냉동 기록을 출력한 구성에 맞춤 (냉동한 날은 그대로 → 숙성 멈춤 계산 불변)
-    if(v.mode!=='frz'||!rec.frozen)return '';
+    if(v.mode!=='frz'||!rec.frozen||v.fixed)return '';
     const same=String(rec.frozen_qty||'')===String(pl.n)&&fmtG1(rec.frozen_last||0)===fmtG1(pl.rem||0)&&(pl.nfull===0||fmtG1(rec.frozen_g)===fmtG1(pl.g));
     if(same)return '';
     rec.frozen_g=fmtG1(pl.g);rec.frozen_qty=String(pl.n);
@@ -665,13 +669,14 @@ function lbVacOpen(kind,id,mode,norec){
   const r=lbVacRec(kind,id);if(!r)return;
   if(mode==='gift'&&kind==='roast'&&r.stock_state==='gift'){alert('지인에게 나눈 배치라 소분 라벨은 필요 없어요.');return;}
   const remain=kind==='rb'?boughtRemainG1(r):ownRemainG1(r),cfg=lbCfg();
-  const g=mode==='frz'?(LB_FRZ_G.includes(+cfg.vacG)?+cfg.vacG:15):(+cfg.giftG>0?+cfg.giftG:50);
+  const g=mode==='frz'?(+cfg.vacG>0?lbR1(cfg.vacG):15):(+cfg.giftG>0?+cfg.giftG:50);
   const v={mode,kind,id,remain,norec:!!norec,g,qty:1,all:false,nfull:0,rem:0,remEdited:false};
   if(mode==='frz'){
     // 한 봉지씩이 기본 (2026-12-09). 이미 냉동한 배치에 봉지를 더하는 중이면 한꺼번에로 바꿀 수 없음(덮어쓰게 되므로). [🏷 라벨 다시]는 처음 구성 그대로 한꺼번에 화면
     v.canBulk=!norec&&!r.frozen;v.bulk=norec?true:(r.frozen?false:!!cfg.vacBulk);v.one=+cfg.vacG>0?lbR1(cfg.vacG):20;v.msg='';
     v.nfull=Math.max(0,Math.floor(remain/g));v.rem=lbVacRemStart(v);   // 처음엔 한 봉지 g로 나눈 봉지 수 + 남는 양
-    if(norec&&r.frozen&&+r.frozen_qty>0){   // 이미 냉동한 배치의 라벨 다시 출력: 처음 냉동한 구성 그대로
+    if(norec&&r.frozen_list){const gr={};frozenList(r).forEach(x=>{const k=fmtG1(x);gr[k]=(gr[k]||0)+1;});v.fixed=Object.keys(gr).sort((a,b)=>b-a).map(k=>({g:+k,qty:gr[k]}));}
+    else if(norec&&r.frozen&&+r.frozen_qty>0){   // 이미 냉동한 배치의 라벨 다시 출력: 처음 냉동한 구성 그대로
       const lastG=parseFloat(r.frozen_last)||0;v.g=parseFloat(r.frozen_g)||g;v.nfull=Math.max(0,(+r.frozen_qty)-(lastG>0?1:0));v.rem=lastG;v.remEdited=true;
     }
   }
