@@ -86,8 +86,8 @@ function stockSummary(){
 
 function rbItems(){
   const items=[];
-  (db.roasts||[]).forEach(r=>{const bean=beanOfRoast(r)||{};items.push({kind:'own',id:r.id,rec:r,bean,date:r.date||'',state:r.stock_state||'',held:roastHeld(r),frozen:r.frozen||''});});
-  rbList().forEach(b=>items.push({kind:'bought',id:b.id,rec:b,bean:b,date:b.roast_date||'',state:b.status===RB_STATUS_DONE?'done':'',held:b.status!==RB_STATUS_DONE,frozen:b.frozen||''}));
+  (db.roasts||[]).forEach(r=>{const bean=beanOfRoast(r)||{};items.push({kind:'own',id:r.id,rec:r,bean,date:r.date||'',state:r.stock_state||'',held:roastHeld(r),frozen:r.frozen||'',fzMore:!!r.frozen_more});});
+  rbList().forEach(b=>items.push({kind:'bought',id:b.id,rec:b,bean:b,date:b.roast_date||'',state:b.status===RB_STATUS_DONE?'done':'',held:b.status!==RB_STATUS_DONE,frozen:b.frozen||'',fzMore:!!b.frozen_more}));
   return items;
 }
 function rbItemStage(it,t){
@@ -100,7 +100,7 @@ function renderRoastedBeans(){
   const el=document.getElementById('rbRoot');if(!el)return;
   const t=today(),q=_rbSearch.toLowerCase().replace(/\s+/g,'');
   const all=rbItems();
-  const inKind=it=>!it.frozen&&(_rbKind==='all'||(_rbKind==='own'?it.kind==='own':it.kind==='bought'));   // 냉동 배치는 🧊 냉동고 화면에서 (2026-12-02)
+  const inKind=it=>(!it.frozen||it.fzMore)&&(_rbKind==='all'||(_rbKind==='own'?it.kind==='own':it.kind==='bought'));   // 냉동 배치는 🧊 냉동고 화면에서 (2026-12-02)
   const drunk=new Set();(db.dailycups||[]).forEach(c=>{const b=c.bean_info||{};if(b.roast_id)drunk.add(b.roast_id);if(b.rb_id)drunk.add(b.rb_id);});
   const unseen=it=>it.held&&!it.frozen&&!drunk.has(it.id);   // 지금 보유 중(다 마심·나눔·냉동 제외)인데 한 잔 기록이 한 번도 없음
   const nUnseen=all.filter(unseen).length;
@@ -193,7 +193,7 @@ function rbItemHtml(it,flat){
   return `<div class="rbi ${own?'own':'bought'}${it.held?'':' off'}" onclick="${own?`openRoastDetail('${r.id}')`:`openRbForm('${r.id}')`}">
     <div class="rbi-top">${own||(!flat&&grpShop===(r.roastery||''))?'':`<span class="rb-shop">${rbEsc(r.roastery||'구매')}</span>`}<b>${own?bdLink(rbEsc(head),'r',r.id):rbEsc(head)}</b>${stBadge}</div>
     ${metaH?`<div class="rbi-meta">${metaH}</div>`:''}
-    ${it.frozen?`<div class="rb-frz">${rbEsc(frozenText(r))}</div>`:''}
+    ${it.frozen?`<div class="rb-frz">${rbEsc(frozenText(r))}${it.fzMore?' · <span class="rb-fzmore">냉동 진행 중</span>':''}</div>`:''}
     <div class="rbi-act" onclick="event.stopPropagation()">${acts}</div></div>`;
 }
 function rbToggleDone(id){

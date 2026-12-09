@@ -55,7 +55,7 @@ function setFrozen(kind,id,on,info){
   if(on===undefined)on=!rec.frozen;
   if(on){rec.frozen=today();if(info&&info.g)rec.frozen_g=fmtG1(info.g);if(info&&info.qty)rec.frozen_qty=String(info.qty);
     if(info&&+info.last>0)rec.frozen_last=fmtG1(info.last);else delete rec.frozen_last;}
-  else{delete rec.frozen;delete rec.frozen_g;delete rec.frozen_qty;delete rec.frozen_last;}
+  else{delete rec.frozen;delete rec.frozen_g;delete rec.frozen_qty;delete rec.frozen_last;delete rec.frozen_more;}
   saveDB();frozenRefresh();
   return true;
 }
@@ -72,6 +72,7 @@ function frozenAddBag(kind,id,g){
   else if(keys.length===2&&(m[keys[1]]===1||m[keys[0]]===1)){const one=m[keys[1]]===1?keys[1]:keys[0];last=one;full=keys.find(k=>k!==one);}
   else{exact=false;full=keys[0];last=keys.find(k=>k!==full&&k===fmtG1(g))||keys[1];}   // 정확히 못 담음: 가장 많은 무게 + 이번 봉지(또는 다음으로 많은 것)
   if(!rec.frozen)rec.frozen=today();
+  rec.frozen_more=true;   // 냉동 진행 중: 아직 더 얼릴 수 있어서 원두 탭에도 계속 보임 (✔ 냉동 끝을 누르면 냉동고로만)
   rec.frozen_g=full;rec.frozen_qty=String(qty);if(+last>0)rec.frozen_last=fmtG1(last);else delete rec.frozen_last;
   if(frozenKind(rec)==='roast'){if(rec.stock_state==='done'||rec.stock_state==='gift')rec.stock_state='';}
   else if(typeof RB_STATUS_DONE!=='undefined'&&rec.status===RB_STATUS_DONE)rec.status=RB_STATUS_ON;
@@ -127,6 +128,7 @@ function fzRender(){
     <div class="lb-frz" style="margin-bottom:10px">한 잔 기록을 저장하면 남은 봉지가 자동으로 1씩 줄어요(꽉 찬 봉지부터). 숫자가 안 맞으면 여기서 고치세요. 모두 0으로 저장하면 냉동이 풀려요.</div>
     <div class="fa" style="flex-wrap:wrap"><button class="btn2" onclick="closeMo('moFrz')">닫기</button>
       <button class="btn2" onclick="fzAddBag('${f.kind}','${f.id}')">➕ 봉지 추가</button>
+      ${rec.frozen_more?`<button class="btn2" onclick="fzEnd('${f.kind}','${f.id}');closeMo('moFrz')">✔ 냉동 끝</button>`:''}
       <button class="btn2" onclick="fzReprint('${f.kind}','${f.id}')">🏷 라벨 다시</button>
       <button class="btn2" onclick="fzRelease('${f.kind}','${f.id}')">냉동 해제</button>
       <button class="btn btn-sm" onclick="fzSave('${f.kind}','${f.id}')">저장</button></div>`;
@@ -144,6 +146,7 @@ function fzSave(kind,id){
   saveDB();closeMo('moFrz');frozenRefresh();
 }
 function fzRelease(kind,id){closeMo('moFrz');setFrozen(kind,id,false);}
+function fzEnd(kind,id){const rec=frozenRec(kind,id);if(!rec)return;delete rec.frozen_more;saveDB();frozenRefresh();}   // 냉동 끝: 이제 원두 탭에서는 빠지고 🧊 냉동고에서만 보임
 function fzAddBag(kind,id){closeMo('moFrz');if(typeof lbVacOpen==='function')lbVacOpen(kind,id,'frz',false);}   // 한 봉지씩 재서 라벨 뽑고 냉동 기록에 더함
 function fzReprint(kind,id){closeMo('moFrz');if(typeof lbVacOpen==='function')lbVacOpen(kind,id,'frz',true);}
 /* 나눔(일부) — 잔량에서 빼기 위한 기록. rec.gifts=[{d:날짜,g:총 g}] */
@@ -535,6 +538,18 @@ function migrate20261202(){
    조건이 맞을 때만 바꿈: 예가체프가 옛 값(20g×2, 자투리 없음)이면 자투리 15g 봉지 추가(qty 3, last 15).
    이아가즈는 잘못 넣었던 자투리 15g(이 정리의 앞 버전이 넣었을 수 있음)이 남아 있으면 지워 20g×3 으로 되돌림 */
 const MIGRATION_20261202C='frozen-actual-bags-20261202c';
+const MIGRATION_20261209='frozen-more-20261209';
+/* 12/9에 냉동 라벨을 한 봉지씩 뽑기 시작한 배치(냉동한 날이 12/9)는 아직 더 얼리는 중일 수 있어 '냉동 진행 중'으로 표시 → 원두 탭에 계속 보임. 끝나면 ✔ 냉동 끝 */
+function migrate20261209(){
+  if(!db||!Array.isArray(db.roasts))return false;
+  db.migrations=db.migrations||[];
+  if(db.migrations.includes(MIGRATION_20261209))return false;
+  const ids=[];
+  [...db.roasts,...(db.roasted_beans||[])].forEach(r=>{if(r&&r.frozen==='2026-12-09'&&!r.frozen_more){r.frozen_more=true;ids.push(r.id);}});
+  try{localStorage.setItem('fix20261209_info',JSON.stringify(ids));}catch(e){}
+  db.migrations.push(MIGRATION_20261209);
+  return true;
+}
 function migrate20261202c(){
   if(!db||!Array.isArray(db.roasts))return false;
   db.migrations=db.migrations||[];
@@ -566,6 +581,7 @@ function runDataFixes(){
   try{changed=migrate20261130c()||changed;}catch(e){console.warn('카구모 합치기 실패',e);}
   try{changed=migrate20261202()||changed;}catch(e){console.warn('냉동 표시 정리 실패',e);}
   try{changed=migrate20261202c()||changed;}catch(e){console.warn('냉동 기록 정리 실패',e);}
+  try{changed=migrate20261209()||changed;}catch(e){console.warn('냉동 진행 표시 실패',e);}
   try{changed=backfillRoastTimes()||changed;}catch(e){console.warn('로스팅 계산값 채우기 실패',e);}
   try{changed=reapplyRoastLevels()||changed;}catch(e){console.warn('로스팅 단계 다시 지정 실패',e);}
   try{changed=fixStockStatus()||changed;}catch(e){console.warn('재고 상태 정리 실패',e);}

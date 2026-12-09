@@ -52,7 +52,7 @@ function frzCardHtml(it){
     <div class="frz-bags">${frzEsc(t)}${w!=null?` · ≈ ${fmtG1(w)}g`:''} <span>· ${frzEsc(alMD(r.frozen))} 냉동</span></div>
     <div class="frz-rate">${rate}</div>
     ${best?`<div class="frz-rsum" onclick="event.stopPropagation();frzToggle('${it.id}')">☕ ${frzEsc(frzRecipeSum(best.brew))} <i>${_frzOpen[it.id]?'▴':'▾'}</i></div>${_frzOpen[it.id]?frzRecipeHtml(best.brew):''}`:''}
-    <div class="frz-go">☕ 이 배치로 한 잔 기록 ▸</div></div>`;
+    <div class="frz-go"><span onclick="event.stopPropagation();lbVacFrz('${it.kind==='own'?'roast':'rb'}','${it.id}')">🧊 수정 · ➕ 봉지 추가${r.frozen_more?' (냉동 진행 중)':''}</span> <span>☕ 이 배치로 한 잔 기록 ▸</span></div></div>`;
 }
 function frzOpen(kind,id){if(kind==='own')openDailyCupRoast(id);else openDailyCupRb(id);}
 function frzSet(k,v){if(k==='view')_frzView=v;else _frzKind=v;renderFreezer();}

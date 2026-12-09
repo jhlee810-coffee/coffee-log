@@ -1405,3 +1405,9 @@ html,body,button,.tb,.fc,.chip,.btn,.btn2,[onclick]{touch-action:manipulation;}
 .lb-have{font-size:13px;color:#9fd3ff;background:var(--bg3);border:1px solid var(--b1);border-radius:8px;padding:6px 10px;margin-bottom:8px}
 .lb-remi{min-width:0;width:100%;text-align:center;background:var(--bg3);border:1px solid var(--b2);border-radius:10px;font-size:20px;font-weight:800;color:var(--amber);outline:none;font-family:inherit;min-height:50px}
 .lb-sum .lb-ok{color:#7fd88a;font-weight:700}
+
+/* 2026-12-09 냉동 진행 중 표시 · 냉동고 카드 아래 버튼 줄 */
+.rb-fzmore{color:var(--amber);font-weight:700}
+.frz-go{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.frz-go span:first-child{color:#9fd3ff;font-weight:700}
+.lb-end{width:100%;margin-top:6px;font-size:13px;line-height:1.4;padding:8px 10px;white-space:normal}
