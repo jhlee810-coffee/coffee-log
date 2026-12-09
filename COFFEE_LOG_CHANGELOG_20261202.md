@@ -86,3 +86,6 @@
 - 20.1g·20.2g처럼 무게가 여러 가지 섞이면 `frozen_list`(봉지별 g, 큰 것부터, 쉼표 구분)에 전부 기록(`frozenList()`), frozen_qty=봉지 수. 무게 1종류 또는 2종류+한쪽 1봉이면 기존 방식 그대로. 마신 봉지는 무거운 것부터 빠진다고 계산. `frozenText`는 `20.2g×1 + 20.1g×2 + 20g×1 + 5g×1`
 - `🏷 라벨 다시`: frozen_list 기록은 봉지 구성 그대로 다시 출력하고 기록은 안 바꿈. 🧊 수정 창에서 저장하면 (한 봉지 g + 자투리) 구성으로 다시 기록되며 frozen_list 는 지워짐(안내 문구 있음)
 - 앱 버전 표시는 app.js 의 ?v= 값이라 이제부터 배포마다 app.js 버전도 올림. 버전 labels.js·datafix.js·app.js `20261209e`
+
+## 12/9 원두 목록·냉동 메뉴 정돈
+- 위 COFFEE_LOG_FOR_CLAUDE.md "원두 목록·냉동 메뉴 정돈 (2026-12-09)" 참고. 버전 roasted.js·datafix.js·freezer.js·style.css·app.js `20261209f`
