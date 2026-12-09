@@ -86,8 +86,8 @@ function stockSummary(){
 
 function rbItems(){
   const items=[];
-  (db.roasts||[]).forEach(r=>{const bean=beanOfRoast(r)||{};items.push({kind:'own',id:r.id,rec:r,bean,date:r.date||'',state:r.stock_state||'',held:roastHeld(r),frozen:r.frozen||'',fzMore:!!r.frozen_more});});
-  rbList().forEach(b=>items.push({kind:'bought',id:b.id,rec:b,bean:b,date:b.roast_date||'',state:b.status===RB_STATUS_DONE?'done':'',held:b.status!==RB_STATUS_DONE,frozen:b.frozen||'',fzMore:!!b.frozen_more}));
+  (db.roasts||[]).forEach(r=>{const bean=beanOfRoast(r)||{};items.push({kind:'own',id:r.id,rec:r,bean,date:r.date||'',state:r.stock_state||'',held:roastHeld(r),frozen:r.frozen||''});});
+  rbList().forEach(b=>items.push({kind:'bought',id:b.id,rec:b,bean:b,date:b.roast_date||'',state:b.status===RB_STATUS_DONE?'done':'',held:b.status!==RB_STATUS_DONE,frozen:b.frozen||''}));
   return items;
 }
 function rbItemStage(it,t){
@@ -100,7 +100,7 @@ function renderRoastedBeans(){
   const el=document.getElementById('rbRoot');if(!el)return;
   const t=today(),q=_rbSearch.toLowerCase().replace(/\s+/g,'');
   const all=rbItems();
-  const inKind=it=>(!it.frozen||it.fzMore)&&(_rbKind==='all'||(_rbKind==='own'?it.kind==='own':it.kind==='bought'));   // 냉동 배치는 🧊 냉동고 화면에서 (2026-12-02)
+  const inKind=it=>(_rbKind==='all'||(_rbKind==='own'?it.kind==='own':it.kind==='bought'));   // 냉동 배치도 원두 탭에 남김(표기만) — 원두 탭은 지금까지 마신 모든 원두의 장부 (2026-12-09)   // 냉동 배치는 🧊 냉동고 화면에서 (2026-12-02)
   const drunk=new Set();(db.dailycups||[]).forEach(c=>{const b=c.bean_info||{};if(b.roast_id)drunk.add(b.roast_id);if(b.rb_id)drunk.add(b.rb_id);});
   const unseen=it=>it.held&&!it.frozen&&!drunk.has(it.id);   // 지금 보유 중(다 마심·나눔·냉동 제외)인데 한 잔 기록이 한 번도 없음
   const nUnseen=all.filter(unseen).length;
@@ -145,9 +145,9 @@ function renderRoastedBeans(){
   const fc=(k,l)=>`<div class="fc ${!_rbNew&&_rbFilter===k?'on':''}" onclick="_rbNew=false;_rbFilter='${k}';renderRoastedBeans()">${l}</div>`;
   const kc=(k,l)=>`<div class="fc ${_rbKind===k?'on':''}" onclick="_rbKind='${k}';renderRoastedBeans()">${l}</div>`;
   const oc=(k,l)=>`<div class="fc ${_rbOS===k?'on':''}" data-k="${rbEsc(k)}" onclick="_rbOS=this.dataset.k;renderRoastedBeans()">${rbEsc(l)}</div>`;
-  const nHeld=all.filter(i=>i.held&&!i.frozen).length;
+  const nHeld=all.filter(i=>i.held&&!i.frozen).length,nFrz=all.filter(i=>i.held&&i.frozen).length;
   el.innerHTML=`<div class="sh"><div class="stl">원두 목록</div><div class="sh-btns"><button class="btn2 ps-open" onclick="openPasteReg('roasted')">📥 붙여넣기로 등록</button><button class="btn btn-sm" onclick="openRbForm()">+ 원두 등록</button></div></div>
-    <div class="rb-sum">마시는 중 <b>${nHeld}개</b> · 🔥 내 로스팅 ${S.ownKinds}종 ≈ ${fmtWeight(S.ownG)} · 🛒 산 원두 ${S.boughtKinds}종 ≈ ${fmtWeight(S.boughtG)}</div>
+    <div class="rb-sum">마시는 중 <b>${nHeld}개</b>${nFrz?` · 🧊 냉동 ${nFrz}개`:''} · 🔥 내 로스팅 ${S.ownKinds}종 ≈ ${fmtWeight(S.ownG)} · 🛒 산 원두 ${S.boughtKinds}종 ≈ ${fmtWeight(S.boughtG)}</div>
     <input class="search" placeholder="원두 · 로스터리 · 원산지 · 컵노트 검색..." value="${rbEsc(_rbSearch)}" oninput="_rbSearch=this.value;renderRoastedBeans();const i=document.querySelector('#rbRoot .search');i.focus();i.setSelectionRange(i.value.length,i.value.length)">
     <div class="filters">${fc('on','마시는 중')}${fc('done','다 마심·나눔')}${fc('all','전체')}<div class="fc new ${_rbNew?'on':''}" onclick="rbToggleNew()">🆕 안 마셔 본 것 (${nUnseen})</div></div>
     <div class="filters">${[['new','로스팅 최신순'],['old','오래된 순'],['stage','숙성 단계순']].map(([k,l])=>`<div class="fc ${_rbSort===k?'on':''}" onclick="_rbSort='${k}';renderRoastedBeans()">${l}</div>`).join('')}</div>
@@ -193,7 +193,7 @@ function rbItemHtml(it,flat){
   return `<div class="rbi ${own?'own':'bought'}${it.held?'':' off'}" onclick="${own?`openRoastDetail('${r.id}')`:`openRbForm('${r.id}')`}">
     <div class="rbi-top">${own||(!flat&&grpShop===(r.roastery||''))?'':`<span class="rb-shop">${rbEsc(r.roastery||'구매')}</span>`}<b>${own?bdLink(rbEsc(head),'r',r.id):rbEsc(head)}</b>${stBadge}</div>
     ${metaH?`<div class="rbi-meta">${metaH}</div>`:''}
-    ${it.frozen?`<div class="rb-frz">${rbEsc(frozenText(r))}${it.fzMore?' · <span class="rb-fzmore">냉동 진행 중</span>':''}</div>`:''}
+    ${it.frozen?`<div class="rb-frz">${rbEsc(frozenText(r))}</div>`:''}
     <div class="rbi-act" onclick="event.stopPropagation()">${acts}</div></div>`;
 }
 function rbToggleDone(id){

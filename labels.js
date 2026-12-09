@@ -536,8 +536,7 @@ function lbVacOptsHtml(v){
     <div class="lb-l">이번 봉지 g <span>— 재서 넣고 출력 → 진공 포장 → 남은 걸 다시 재서 다음 봉지 (앱 추정 남은 양 ≈ ${fmtG1(v.remain)||0}g, 참고만)</span></div>
     <div class="lb-chips">${chips(LB_FRZ_G,lbR1(v.one),"lbVacG")}</div>
     <div class="lb-rem" style="margin-top:8px"><button onclick="lbVacSet('oned',-1)">−1</button><button onclick="lbVacSet('oned',-0.1)">−0.1</button><input class="lb-remi" id="lbOne" type="number" inputmode="decimal" step="0.1" min="0" value="${v.one?fmtG1(v.one):''}" placeholder="g" onchange="lbVacSet('one',this.value)"><button onclick="lbVacSet('oned',0.1)">+0.1</button><button onclick="lbVacSet('oned',1)">+1</button></div>
-    <div class="lb-sum">${lbVacSumText(v)}</div>
-    ${rec&&rec.frozen_more?`<button class="btn2 lb-end" onclick="lbVacEnd()">✔ 냉동 끝 — 더 안 얼려요 (원두 탭에서는 빠지고 🧊 냉동고에서만 보여요)</button>`:''}`;
+    <div class="lb-sum">${lbVacSumText(v)}</div>`;
   }
   if(v.mode==='frz')return `${v.canBulk?`<div class="lb-seg"><button onclick="lbVacSet('bulk',0)">한 봉지씩</button><button class="on">한꺼번에</button></div>`:''}<div class="lb-l">한 봉지 g</div><div class="lb-chips">${chips(LB_FRZ_G,v.g,"lbVacG")}</div>
     <div class="lb-l" style="margin-top:10px">꽉 찬 봉지 수 <span>— 0개도 가능</span></div>
@@ -551,7 +550,6 @@ function lbVacOptsHtml(v){
       <div><div class="lb-l">장수</div><div class="lb-step"><button ${v.all?'disabled':''} onclick="lbVacSet('qty',${v.qty-1})">−</button><input id="lbQty" type="number" inputmode="numeric" min="1" max="99" value="${v.all?1:v.qty}" ${v.all?'disabled':''} onchange="lbVacSet('qty',this.value)"><button ${v.all?'disabled':''} onclick="lbVacSet('qty',${v.qty+1})">+</button></div></div></div>
     <div class="lb-sum">${lbVacSumText(v)}</div>`;
 }
-function lbVacEnd(){const v=_lb.vac;if(!v)return;fzEnd(v.kind,v.id);closeMo('moLabel');lbToast('🧊 냉동을 마쳤어요 — 🧊 냉동고에서 볼 수 있어요');}
 function lbVacG(g){lbVacSet('g',g);}
 let _lbVT=null;
 function lbVacSet(k,val){
