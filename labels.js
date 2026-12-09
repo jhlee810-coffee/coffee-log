@@ -539,7 +539,8 @@ function lbVacOptsHtml(v){
     <div class="lb-l">이번 봉지 g <span>— 0.1g 단위까지 (예: 20.1) · 재서 넣고 출력 → 진공 포장 → 남은 걸 다시 재서 다음 봉지 (앱 추정 남은 양 ≈ ${fmtG1(v.remain)||0}g, 참고만)</span></div>
     <div class="lb-chips">${chips(LB_FRZ_G,lbR1(v.one),"lbVacG")}</div>
     <div class="lb-rem" style="margin-top:8px"><button onclick="lbVacSet('oned',-1)">−1</button><button onclick="lbVacSet('oned',-0.1)">−0.1</button><input class="lb-remi" id="lbOne" type="number" inputmode="decimal" step="0.1" min="0" value="${v.one?fmtG1(v.one):''}" placeholder="g" onchange="lbVacSet('one',this.value)"><button onclick="lbVacSet('oned',0.1)">+0.1</button><button onclick="lbVacSet('oned',1)">+1</button></div>
-    <div class="lb-sum">${lbVacSumText(v)}</div>`;
+    <div class="lb-sum">${lbVacSumText(v)}</div>
+    ${rec&&rec.frozen?`<button class="btn2 lb-end" onclick="lbVacComplete(${rec.frozen_all?'false':'true'})">${rec.frozen_all?'✔ 냉동 완료됨 — 일부만 냉동으로 되돌리기':'✔ 냉동 완료 — 남은 건 전부 냉동했어요'}</button>`:''}`;
   }
   if(v.mode==='frz')return `${v.canBulk?`<div class="lb-seg"><button onclick="lbVacSet('bulk',0)">한 봉지씩</button><button class="on">한꺼번에</button></div>`:''}<div class="lb-l">한 봉지 g <span>— 0.1g 단위로 직접 입력할 수 있어요</span></div><div class="lb-chips">${chips(LB_FRZ_G,v.g,"lbVacG")}</div>
     <div class="lb-step lb-one" style="margin-top:6px"><input type="number" inputmode="decimal" step="0.1" min="0" value="${fmtG1(v.g)}" placeholder="g (예: 20.1)" onchange="lbVacSet('g',this.value)"></div>
@@ -553,6 +554,11 @@ function lbVacOptsHtml(v){
     <div class="lb-opts" style="margin-top:8px"><div><div class="lb-l">직접 입력 g</div><div class="lb-step lb-one"><input type="number" inputmode="decimal" step="0.1" value="${v.all?fmtG1(v.remain):v.g}" ${v.all?'disabled':''} onchange="lbVacSet('g',this.value)"></div></div>
       <div><div class="lb-l">장수</div><div class="lb-step"><button ${v.all?'disabled':''} onclick="lbVacSet('qty',${v.qty-1})">−</button><input id="lbQty" type="number" inputmode="numeric" min="1" max="99" value="${v.all?1:v.qty}" ${v.all?'disabled':''} onchange="lbVacSet('qty',this.value)"><button ${v.all?'disabled':''} onclick="lbVacSet('qty',${v.qty+1})">+</button></div></div></div>
     <div class="lb-sum">${lbVacSumText(v)}</div>`;
+}
+function lbVacComplete(on){   // 냉동 완료: 켜면 창을 닫음(더 뽑을 봉지 없음), 끄면 그대로 열어 둠
+  const v=_lb.vac;if(!v)return;fzComplete(v.kind,v.id,on);
+  if(on){closeMo('moLabel');lbToast('🧊 냉동 완료 — 마시는 중에서는 빠지고 냉동에서만 보여요');}
+  else{const box=document.getElementById('lbVacBox');if(box)box.innerHTML=lbVacOptsHtml(v);}
 }
 function lbVacG(g){lbVacSet('g',g);}
 let _lbVT=null;
@@ -620,7 +626,7 @@ function lbApplyVac(){
     return `🧊 냉동 기록도 출력물에 맞췄어요 (${frozenText(rec).replace('🧊 ','')})`;
   }
   if(lbOneMode(v)){const r=frozenAddBag(v.kind,v.id,pl.g);return r?`🧊 ${fmtG1(pl.g)}g 1봉 추가 → ${r.text}${r.exact?'':' (무게 종류가 많아 무게 합은 근사치 — 🧊 수정에서 맞출 수 있어요)'}`:'';}
-  if(v.mode==='frz')return setFrozen(v.kind,v.id,true,{g:pl.g,qty:pl.n,last:pl.rem})?`🧊 냉동 ${pl.n}봉으로 기록했어요`:'';
+  if(v.mode==='frz')return setFrozen(v.kind,v.id,true,{g:pl.g,qty:pl.n,last:pl.rem,all:true})?`🧊 냉동 ${pl.n}봉으로 기록했어요`:'';
   if(v.all){
     if(v.kind==='roast'){if(!rec.stock_state)setRoastState(v.id,'gift');}
     else{(rec.gifts=rec.gifts||[]).push({d:today(),g:fmtG1(pl.total)});rec.status=typeof RB_STATUS_DONE!=='undefined'?RB_STATUS_DONE:'다 마심';saveDB();frozenRefresh();}

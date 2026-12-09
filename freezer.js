@@ -49,7 +49,7 @@ function frzCardHtml(it){
   return `<div class="frz-card" onclick="frzOpen('${it.kind}','${it.id}')">
     <div class="frz-top"><b>${name}</b></div>
     ${meta?`<div class="frz-meta">${meta}</div>`:''}
-    <div class="frz-bags">${frzEsc(t)}${w!=null?` · ≈ ${fmtG1(w)}g`:''} <span>· ${frzEsc(alMD(r.frozen))} 냉동</span></div>
+    <div class="frz-bags">${frzEsc(t)}${w!=null?` · ≈ ${fmtG1(w)}g`:''} <span>· ${frzEsc(alMD(r.frozen))} 냉동${r.frozen_all?'':' · 일부만 냉동'}</span></div>
     <div class="frz-rate">${rate}</div>
     ${best?`<div class="frz-rsum" onclick="event.stopPropagation();frzToggle('${it.id}')">☕ ${frzEsc(frzRecipeSum(best.brew))} <i>${_frzOpen[it.id]?'▴':'▾'}</i></div>${_frzOpen[it.id]?frzRecipeHtml(best.brew):''}`:''}
     <div class="frz-go"><span onclick="event.stopPropagation();lbVacFrz('${it.kind==='own'?'roast':'rb'}','${it.id}')">🧊 수정 · ➕ 봉지 추가</span> <span>☕ 이 배치로 한 잔 기록 ▸</span></div></div>`;

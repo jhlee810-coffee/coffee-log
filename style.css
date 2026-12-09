@@ -1416,3 +1416,4 @@ html,body,button,.tb,.fc,.chip,.btn,.btn2,[onclick]{touch-action:manipulation;}
 .rbi-act.ended .rbi-fold{display:none}
 .rbi-act.ended.open .rbi-fold{display:contents}
 .rbi-act .rbi-more{min-width:34px;padding-left:0;padding-right:0;letter-spacing:1px}
+.rb-part{color:var(--muted);font-weight:600}

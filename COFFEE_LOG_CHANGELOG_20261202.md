@@ -89,3 +89,7 @@
 
 ## 12/9 원두 목록·냉동 메뉴 정돈
 - 위 COFFEE_LOG_FOR_CLAUDE.md "원두 목록·냉동 메뉴 정돈 (2026-12-09)" 참고. 버전 roasted.js·datafix.js·freezer.js·style.css·app.js `20261209f`
+
+## 12/9 냉동 완료(frozen_all) — 마시는 중과 냉동 필터 기준
+- 사용자 결정: 원두를 봉투에서 꺼내 재지 않음(브루잉·소분·냉동 때만 꺼냄) → 실온 잔량 입력·15g 추정 규칙 대신 "✔ 냉동 완료" 키. 눌렀으면 마시는 중에서 빠지고 냉동에만, 안 눌렀으면 양쪽(일부만 냉동). 합타무 11/8만 일부만 냉동, 나머지 기존 냉동은 완료로
+- 버전 roasted.js·datafix.js·freezer.js·labels.js·style.css·app.js `20261209g`

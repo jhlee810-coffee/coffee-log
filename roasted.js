@@ -17,14 +17,14 @@ let _rbForm=null;
 function rbCountry(o){return String(o||'').split('/')[0].trim();}   // "에티오피아 / 시다마(Sidama)" → "에티오피아" (국가 단위로만 묶음 — 2026-12-09)
 function rbOriginOf(it){return rbCountry(it.kind==='own'?(it.bean&&it.bean.origin):it.rec.origin);}
 const rbShopKey=s=>String(s||'').replace(/\s+/g,'').toLowerCase();   // "커피 마시는 고래" = "커피마시는고래" 한 칩으로 묶는 키
-/* 냉동 상태 (2026-12-09): 냉동 봉지가 남아 있으면 '냉동' 필터에 나옴. 남은 양이 전부 냉동 봉지(실온 잔량이 한 잔 분량(15g) 미만)면 '마시는 중'에서는 뺌 — 실온 잔량이 더 있으면 두 곳 모두 */
-const RB_ROOM_MIN_G=15;
+/* 냉동 상태 (2026-12-09): 냉동 봉지가 남아 있으면 '냉동' 필터에 나옴. 냉동 완료(frozen_all, 사용자가 직접 누름 = 남은 건 전부 냉동)면 '마시는 중'에서 빠지고 냉동에만,
+   일부만 냉동(냉동 완료 안 누름)이면 두 곳 모두. 수량 없는 옛 냉동 기록은 통째로 냉동으로 침 */
 function rbFrozenLeft(it){return !!(it.held&&it.frozen&&frozenLeft(it.rec)!==0);}
-function rbRoomG(it){   // 냉동 봉지를 뺀 실온 잔량 (대략)
+function rbRoomG(it){   // 요약 무게용: 냉동 봉지를 뺀 실온 잔량 (대략)
   const rec=it.rec,rem=it.kind==='own'?ownRemainG1(rec):boughtRemainG1(rec),fw=rbFrozenLeft(it)?frozenWeightG(rec):0;
   return Math.max(0,+(rem-(fw||0)).toFixed(1));
 }
-function rbAllFrozen(it){return rbFrozenLeft(it)&&(frozenWeightG(it.rec)==null||rbRoomG(it)<RB_ROOM_MIN_G);}   // 수량 없는 옛 냉동 기록은 통째로 냉동으로 침
+function rbAllFrozen(it){return rbFrozenLeft(it)&&(!!it.rec.frozen_all||frozenWeightG(it.rec)==null);}
 const rbOnList=it=>it.held&&!rbAllFrozen(it);   // '마시는 중'
 function rbShopOf(it){const s=it.kind==='own'?(it.bean&&it.bean.shop):it.rec.roastery;return (typeof canonShop==='function'?canonShop(s):s)||'';}
 
@@ -211,7 +211,7 @@ function rbItemHtml(it,flat){
   return `<div class="rbi ${own?'own':'bought'}${it.held?'':' off'}" onclick="${own?`openRoastDetail('${r.id}')`:`openRbForm('${r.id}')`}">
     <div class="rbi-top">${own||(!flat&&grpShop===(r.roastery||''))?'':`<span class="rb-shop">${rbEsc(r.roastery||'구매')}</span>`}<b>${own?bdLink(rbEsc(head),'r',r.id):rbEsc(head)}</b>${stBadge}</div>
     ${metaH?`<div class="rbi-meta">${metaH}</div>`:''}
-    ${it.frozen?`<div class="rb-frz">${rbEsc(frozenText(r))}</div>`:''}
+    ${it.frozen?`<div class="rb-frz">${rbEsc(frozenText(r))}${r.frozen_all?'':' · <span class="rb-part">일부만 냉동</span>'}</div>`:''}
     <div class="rbi-act${it.held?'':' ended'}" onclick="event.stopPropagation()">${acts}</div></div>`;
 }
 function rbToggleDone(id){

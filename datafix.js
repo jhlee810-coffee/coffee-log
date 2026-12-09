@@ -54,8 +54,9 @@ function setFrozen(kind,id,on,info){
   const rec=frozenRec(kind,id);if(!rec)return false;
   if(on===undefined)on=!rec.frozen;
   if(on){rec.frozen=today();if(info&&info.g)rec.frozen_g=fmtG1(info.g);if(info&&info.qty)rec.frozen_qty=String(info.qty);delete rec.frozen_list;
+    if(info&&info.all)rec.frozen_all=true;   // 남은 양 전부를 소분해 냉동 = 냉동 완료
     if(info&&+info.last>0)rec.frozen_last=fmtG1(info.last);else delete rec.frozen_last;}
-  else{delete rec.frozen;delete rec.frozen_g;delete rec.frozen_qty;delete rec.frozen_last;delete rec.frozen_list;}
+  else{delete rec.frozen;delete rec.frozen_g;delete rec.frozen_qty;delete rec.frozen_last;delete rec.frozen_list;delete rec.frozen_all;}
   saveDB();frozenRefresh();
   return true;
 }
@@ -144,6 +145,7 @@ function fzRender(){
     <div class="lb-frz" style="margin-bottom:10px">한 잔 기록을 저장하면 남은 봉지가 자동으로 1씩 줄어요(꽉 찬 봉지부터). 숫자가 안 맞으면 여기서 고치세요. 모두 0으로 저장하면 냉동이 풀려요.</div>
     <div class="fa" style="flex-wrap:wrap"><button class="btn2" onclick="closeMo('moFrz')">닫기</button>
       <button class="btn2" onclick="fzAddBag('${f.kind}','${f.id}')">➕ 봉지 추가</button>
+      ${fzCompleteBtn(f)}
       <button class="btn2" onclick="fzReprint('${f.kind}','${f.id}')">🏷 라벨 다시</button>
       <button class="btn2" onclick="fzRelease('${f.kind}','${f.id}')">냉동 해제</button>
       <button class="btn btn-sm" onclick="fzSave('${f.kind}','${f.id}')">저장</button></div>`;
@@ -162,6 +164,9 @@ function fzSave(kind,id){
   saveDB();closeMo('moFrz');frozenRefresh();
 }
 function fzRelease(kind,id){closeMo('moFrz');setFrozen(kind,id,false);}
+/* 냉동 완료 (2026-12-09): 켜면 "남은 건 전부 냉동" → 원두 탭 '마시는 중'에서 빠지고 '냉동'에만 나옴. 꺼져 있으면(일부만 냉동) 양쪽에 나옴. 봉투에서 꺼내 무게를 재지 않고 사용자가 직접 선언 */
+function fzComplete(kind,id,on){const rec=frozenRec(kind,id);if(!rec||!rec.frozen)return;if(on)rec.frozen_all=true;else delete rec.frozen_all;saveDB();frozenRefresh();}
+function fzCompleteBtn(f){const rec=frozenRec(f.kind,f.id);return rec&&rec.frozen?`<button class="btn2" onclick="fzComplete('${f.kind}','${f.id}',${rec.frozen_all?'false':'true'});fzRender()">${rec.frozen_all?'✔ 냉동 완료됨 · 일부만 냉동으로':'✔ 냉동 완료 (전량 냉동)'}</button>`:'';}
 function fzAddBag(kind,id){closeMo('moFrz');if(typeof lbVacOpen==='function')lbVacOpen(kind,id,'frz',false);}   // 한 봉지씩 재서 라벨 뽑고 냉동 기록에 더함
 function fzReprint(kind,id){closeMo('moFrz');if(typeof lbVacOpen==='function')lbVacOpen(kind,id,'frz',true);}
 /* 나눔(일부) — 잔량에서 빼기 위한 기록. rec.gifts=[{d:날짜,g:총 g}] */
@@ -555,6 +560,7 @@ function migrate20261202(){
 const MIGRATION_20261202C='frozen-actual-bags-20261202c';
 const MIGRATION_20261209='frozen-more-cleanup-20261209b';
 const MIGRATION_20261209C='origin-country-20261209c';
+const MIGRATION_20261209D='frozen-all-20261209d';
 /* 12/9: 냉동 진행 중(frozen_more) 표시는 폐기 — 냉동 배치도 원두 탭에 그대로 두기로 해서 남아 있을 수 있는 표시만 지움 */
 /* 12/9: 보유 중인 생두·원두의 원산지에 지역이 붙은 것("에티오피아 / 시다마(Sidama)")은 국가만 남기고 지역은 지역 칸(region)으로 — 원두 탭 원산지 칩을 국가 단위로 묶으려고.
    이미 다 마신(원두 다 마심·생두 소진) 오래된 기록은 데이터를 안 고침(화면에서 국가로 묶임). 이전 값은 localStorage fix20261209c_info 에 */
@@ -574,6 +580,17 @@ function migrate20261209c(){
   (db.roasted_beans||[]).forEach(b=>fix(b,b.status!=='다 마심'));
   try{localStorage.setItem('fix20261209c_info',JSON.stringify(info));}catch(e){}
   db.migrations.push(MIGRATION_20261209C);
+  return true;
+}
+/* 12/9: 이미 냉동한 배치는 전량 냉동(냉동 완료)으로 — 실온분이 같이 있는 합타무 11/8 (mw7aw7nz36g) 하나만 일부만 냉동으로 둠 (사용자 확인). 이후 새로 냉동하는 배치는 한 봉지씩 추가하면 일부만 냉동 상태에서 시작, ✔ 냉동 완료를 눌러야 전량 냉동 */
+function migrate20261209d(){
+  if(!db||!Array.isArray(db.roasts))return false;
+  db.migrations=db.migrations||[];
+  if(db.migrations.includes(MIGRATION_20261209D))return false;
+  const ids=[];
+  [...db.roasts,...(db.roasted_beans||[])].forEach(r=>{if(r&&r.frozen&&!r.frozen_all&&r.id!=='mw7aw7nz36g'){r.frozen_all=true;ids.push(r.id);}});
+  try{localStorage.setItem('fix20261209d_info',JSON.stringify(ids));}catch(e){}
+  db.migrations.push(MIGRATION_20261209D);
   return true;
 }
 function migrate20261209(){
@@ -619,6 +636,7 @@ function runDataFixes(){
   try{changed=migrate20261202c()||changed;}catch(e){console.warn('냉동 기록 정리 실패',e);}
   try{changed=migrate20261209()||changed;}catch(e){console.warn('냉동 진행 표시 실패',e);}
   try{changed=migrate20261209c()||changed;}catch(e){console.warn('원산지 국가 정리 실패',e);}
+  try{changed=migrate20261209d()||changed;}catch(e){console.warn('냉동 완료 표시 실패',e);}
   try{changed=backfillRoastTimes()||changed;}catch(e){console.warn('로스팅 계산값 채우기 실패',e);}
   try{changed=reapplyRoastLevels()||changed;}catch(e){console.warn('로스팅 단계 다시 지정 실패',e);}
   try{changed=fixStockStatus()||changed;}catch(e){console.warn('재고 상태 정리 실패',e);}
