@@ -69,10 +69,10 @@ function renderFreezer(){
     const g={};list.forEach(it=>{(g[it.origin||'']=g[it.origin||'']||[]).push(it);});
     body=Object.keys(g).sort((a,b)=>!a!==!b?(a?-1:1):a.localeCompare(b,'ko')).map(o=>`<div class="frz-gh">${frzEsc(o||'원산지 미입력')} <span>${g[o].length}배치</span></div>`+g[o].sort(byDate).map(frzCardHtml).join('')).join('');
   }
-  el.innerHTML=`<div class="sh"><div class="stl">🧊 냉동고</div></div>
+  el.innerHTML=`<div class="sh"><div class="stl">🧊 냉동</div></div>
     <div class="rb-sum">🧊 <b>${list.length}배치</b> · ${bags}봉${wt?` · ≈ ${fmtG1(wt)}g`:''} <span class="frz-hint">냉동한 날 숙성이 멈춘 상태로 보관해요</span></div>
     <div class="filters"><div class="frow">${chip(_frzView==='ori',"frzSet('view','ori')",'원산지별')}${chip(_frzView==='old',"frzSet('view','old')",'로스팅 오래된 순')}</div>
-    <div class="frow">${chip(_frzKind==='all',"frzSet('kind','all')",'모두')}${chip(_frzKind==='own',"frzSet('kind','own')",'🔥 내 로스팅')}${chip(_frzKind==='rb',"frzSet('kind','rb')",'🛒 구매 원두')}</div>
+    <div class="frow">${chip(_frzKind==='all',"frzSet('kind','all')",'전체')}${chip(_frzKind==='own',"frzSet('kind','own')",'🔥 내 로스팅')}${chip(_frzKind==='rb',"frzSet('kind','rb')",'🛒 구매 원두')}</div>
     <div class="frow">${chip(false,'frzToggleAll()',all.length&&all.every(i=>_frzOpen[i.id])?'레시피 모두 접기 ▴':'레시피 모두 펼치기 ▾')}</div></div>
     <div class="frz-list">${body}</div>`;
 }

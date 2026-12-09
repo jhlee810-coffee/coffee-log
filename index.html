@@ -6,7 +6,7 @@
 <title>Coffee Log</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500;600&family=Josefin+Sans:wght@300;400;600;700&family=Playfair+Display:ital,wght@0,700;1,400&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261209b">
+<link rel="stylesheet" href="style.css?v=20261209f">
 </head>
 <body>
 
@@ -24,6 +24,7 @@
     <div class="tb" onclick="showTab('timer',this)">빈본</div>
     <div class="tb" onclick="showTab('beans',this)">생두</div>
     <div class="tb" onclick="showTab('roasted',this)">원두</div>
+    <div class="tb" onclick="showTab('freezer',this)">냉동</div>
     <div class="tb" id="tbMore" onclick="toggleMore(event)">기타 ▾</div>
     <button class="lb-chip" id="lbChip" onclick="lbChipClick()">🏷 연결</button>   <!-- 라벨 프린터 연결 (labels.js) -->
     <!-- 기타 메뉴 (2026-11-12): 로스팅 기록·브루잉·커핑·쉬운 커핑. .tb 라서 showTab·dashGoTab 이 그대로 찾아 씀 -->
@@ -32,7 +33,6 @@
       <div class="tb more-item" onclick="showTab('brewing',this)">🍵 브루잉</div>
       <div class="tb more-item" onclick="showTab('cupping',this)">☕ 커핑</div>
       <div class="tb more-item" onclick="showTab('easycup',this)">⚖️ 쉬운 커핑</div>
-      <div class="tb more-item" onclick="showTab('freezer',this)">🧊 냉동고</div>
     </div>
     <!-- 구매 검토 탭은 메뉴에서 뺌 (2026-11-06, 데이터·기능은 그대로: showTab('wishlist')) -->
   </div>
@@ -59,7 +59,7 @@
 
 <!-- 원두 목록 (roasted.js) -->
 <div id="tab-roasted" class="sec"><div id="rbRoot"></div></div>
-<!-- 냉동고 (freezer.js) — 홈의 🧊 칸·칩에서 들어옴 -->
+<!-- 냉동 (freezer.js) — 위쪽 메인 메뉴 [냉동] (2026-12-09, 원래 기타 ▾ 안의 냉동고). 홈의 🧊 칸·칩에서도 들어옴 -->
 <div id="tab-freezer" class="sec"><div id="frzRoot"></div></div>
 
 <!-- 오늘의 한 잔 (dailycup.js) -->
@@ -784,7 +784,7 @@
 <script src="data.js?v=20260528f"></script>
 <script src="alias.js?v=20261207a"></script>
 <script src="slim.js?v=20261130g"></script>
-<script src="app.js?v=20261209e"></script>
+<script src="app.js?v=20261209f"></script>
 <script src="dashboard.js?v=20261207a"></script>
 <script src="beans.js?v=20261208a"></script>
 <script src="roasts.js?v=20261209a"></script>
@@ -795,10 +795,10 @@
 <script src="cupplan.js?v=20261202k"></script>
 <script src="dailycup.js?v=20261207a"></script>
 <script src="brewcmp.js?v=20261202k"></script>
-<script src="roasted.js?v=20261209c"></script>
-<script src="freezer.js?v=20261209c"></script>
+<script src="roasted.js?v=20261209f"></script>
+<script src="freezer.js?v=20261209f"></script>
 <script src="shops.js?v=20261122a"></script>
-<script src="datafix.js?v=20261209e"></script>
+<script src="datafix.js?v=20261209f"></script>
 <script src="rest.js?v=20261201d"></script>
 <script src="board.js?v=20261207a"></script>
 <script src="notes.js?v=20261130g"></script>

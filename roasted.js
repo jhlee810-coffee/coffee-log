@@ -7,14 +7,25 @@ const RB_LEVELS=['라이트','미디엄라이트','미디엄','미디엄다크',
 const RB_WEIGHTS=[100,150,200,250,500];
 const RB_STATUS_ON='마시는 중', RB_STATUS_DONE='다 마심';
 
-let _rbFilter='on';   // 'on' | 'done' | 'all'
-let _rbNew=false;     // 🆕 안 마셔 본 것만 (커피 한 잔 기록이 한 번도 없는 보유 배치·산 원두) — 먼저 마셔 볼 계획을 세우려고 (2026-12-02)
+let _rbFilter='on';   // 상태 줄: 'all' 전체 | 'on' 마시는 중(기본) | 'new' 안 마셔 본 것 | 'frz' 냉동 | 'done' 다 마심·나눔 (2026-12-09 순서·구성 개편. 'new' = 커피 한 잔 기록이 한 번도 없는 보유 배치·산 원두 — 먼저 마셔 볼 계획용)
 let _rbSearch='';
 let _rbSort='stage';   // 정렬: 'new' 로스팅 최신순 | 'old' 오래된 순 | 'stage' 숙성 단계순(기본)
-let _rbOS='';   // 원산지/구매처 칩 선택: '' | 'origin:에티오피아' | 'shop:모모스'
+let _rbOrg='';    // 원산지 칩(국가 단위) 선택 ('' = 전체)
+let _rbShop='';   // 가게 칩 선택 — 띄어쓰기를 뺀 키 ('' = 전체)
 let _rbForm=null;
 // 항목의 원산지·구매처 (내 로스팅은 생두 정보, 산 원두는 직접 입력한 값 · 로스터리). 구매처 이름은 별칭을 하나로 합침
-function rbOriginOf(it){return (it.kind==='own'?(it.bean&&it.bean.origin):it.rec.origin)||'';}
+function rbCountry(o){return String(o||'').split('/')[0].trim();}   // "에티오피아 / 시다마(Sidama)" → "에티오피아" (국가 단위로만 묶음 — 2026-12-09)
+function rbOriginOf(it){return rbCountry(it.kind==='own'?(it.bean&&it.bean.origin):it.rec.origin);}
+const rbShopKey=s=>String(s||'').replace(/\s+/g,'').toLowerCase();   // "커피 마시는 고래" = "커피마시는고래" 한 칩으로 묶는 키
+/* 냉동 상태 (2026-12-09): 냉동 봉지가 남아 있으면 '냉동' 필터에 나옴. 남은 양이 전부 냉동 봉지(실온 잔량이 한 잔 분량(15g) 미만)면 '마시는 중'에서는 뺌 — 실온 잔량이 더 있으면 두 곳 모두 */
+const RB_ROOM_MIN_G=15;
+function rbFrozenLeft(it){return !!(it.held&&it.frozen&&frozenLeft(it.rec)!==0);}
+function rbRoomG(it){   // 냉동 봉지를 뺀 실온 잔량 (대략)
+  const rec=it.rec,rem=it.kind==='own'?ownRemainG1(rec):boughtRemainG1(rec),fw=rbFrozenLeft(it)?frozenWeightG(rec):0;
+  return Math.max(0,+(rem-(fw||0)).toFixed(1));
+}
+function rbAllFrozen(it){return rbFrozenLeft(it)&&(frozenWeightG(it.rec)==null||rbRoomG(it)<RB_ROOM_MIN_G);}   // 수량 없는 옛 냉동 기록은 통째로 냉동으로 침
+const rbOnList=it=>it.held&&!rbAllFrozen(it);   // '마시는 중'
 function rbShopOf(it){const s=it.kind==='own'?(it.bean&&it.bean.shop):it.rec.roastery;return (typeof canonShop==='function'?canonShop(s):s)||'';}
 
 /* 원두 묶음 부제: 원산지 · 대표 품종 1개 · 가공 (예: "에티오피아 헤일룸 워시드") — 내 로스팅은 뒤에 구매처, 산 원두는 로스터리 칩이 따로 있어서 안 붙임 (2026-11-27) */
@@ -25,7 +36,7 @@ function rbVarietyOne(v){
 }
 function rbProcKo(v){return String(v||'').split(/[,/]/)[0].replace(/Fully\s+/i,'').replace(/Washed/i,'워시드').replace(/Natural/i,'내추럴').replace(/Honey/i,'허니').trim();}
 function rbGroupSub(own,bean,rec){
-  const o=own?bean.origin:rec.origin,pr=rbProcKo(own?bean.process:rec.process);
+  const o=rbCountry(own?bean.origin:rec.origin),pr=rbProcKo(own?bean.process:rec.process);
   let v=rbVarietyOne(own?bean.variety:rec.variety);
   if(!v){const m=String(own?(bean.name||rec.bean_name):rec.name).match(/헤이룸|헤일룸|에어룸|게이샤|게샤|부르봉|버번|카투라|카투아이|파카마라|SL\d+|Heirloom|Gesha|Geisha|Bourbon|Pacamara|Typica|Caturra/i);if(m)v=m[0];}
   return [o,v,pr].filter(Boolean).join(' ');
@@ -104,16 +115,18 @@ function renderRoastedBeans(){
   const drunk=new Set();(db.dailycups||[]).forEach(c=>{const b=c.bean_info||{};if(b.roast_id)drunk.add(b.roast_id);if(b.rb_id)drunk.add(b.rb_id);});
   const unseen=it=>it.held&&!it.frozen&&!drunk.has(it.id);   // 지금 보유 중(다 마심·나눔·냉동 제외)인데 한 잔 기록이 한 번도 없음
   const nUnseen=all.filter(unseen).length;
-  const inState=it=>_rbNew?unseen(it):(_rbFilter==='all'||(_rbFilter==='done'?!it.held:it.held));
+  const inState=it=>_rbFilter==='on'?rbOnList(it):_rbFilter==='frz'?rbFrozenLeft(it):_rbFilter==='new'?unseen(it):_rbFilter==='done'?!it.held:true;
   const text=it=>it.kind==='own'
     ?[it.rec.bean_name,roastAlias(it.rec),it.bean.origin,it.bean.process,it.bean.cup_notes,it.bean.shop].join('')
     :[it.rec.name,rbAlias(it.rec),it.rec.roastery,it.rec.origin,it.rec.process,it.rec.cup_notes].join('');
-  // 원산지·구매처 칩 (생두 탭과 같은 모양): 지금 보이는 종류·상태 안에서만, 각각 가나다순
+  // 원산지(국가)·가게 칩: 지금 보이는 종류·상태 안에서만. 가게는 출처 선택에 따라 달라짐(산 원두=로스터리, 내 로스팅=생두 구매처, 전체=둘 다 — 항목마다 자기 가게라 자연히 그렇게 됨). 띄어쓰기만 다른 이름은 한 칩
   const base=all.filter(it=>inKind(it)&&inState(it));
-  const srt=a=>[...new Set(a.filter(Boolean))].sort((x,y)=>String(x).localeCompare(String(y),'ko'));
-  const origins=srt(base.map(rbOriginOf)),shops=srt(base.map(rbShopOf));
-  if(_rbOS&&!(_rbOS.startsWith('origin:')?origins.includes(_rbOS.slice(7)):shops.includes(_rbOS.slice(5))))_rbOS='';
-  const inOS=it=>!_rbOS||(_rbOS.startsWith('origin:')?rbOriginOf(it)===_rbOS.slice(7):rbShopOf(it)===_rbOS.slice(5));
+  const origins=[...new Set(base.map(rbOriginOf).filter(Boolean))].sort((x,y)=>x.localeCompare(y,'ko'));
+  const shopCnt={};base.forEach(it=>{const s=rbShopOf(it);if(!s)return;const k=rbShopKey(s);(shopCnt[k]=shopCnt[k]||{})[s]=(shopCnt[k][s]||0)+1;});
+  const shops=Object.keys(shopCnt).map(k=>({k,l:Object.entries(shopCnt[k]).sort((x,y)=>y[1]-x[1]||x[0].localeCompare(y[0],'ko'))[0][0]})).sort((x,y)=>x.l.localeCompare(y.l,'ko'));
+  if(_rbOrg&&!origins.includes(_rbOrg))_rbOrg='';
+  if(_rbShop&&!shops.some(s=>s.k===_rbShop))_rbShop='';
+  const inOS=it=>(!_rbOrg||rbOriginOf(it)===_rbOrg)&&(!_rbShop||rbShopKey(rbShopOf(it))===_rbShop);
   const list=base.filter(it=>inOS(it)&&(!q||text(it).toLowerCase().replace(/\s+/g,'').includes(q)));
   // 생두별로 묶기 (숙성 단계순일 때만 — 로스팅 최신순·오래된 순은 배치 하나하나를 날짜순으로 쭉)
   const flatMode=_rbSort!=='stage';
@@ -142,17 +155,20 @@ function renderRoastedBeans(){
     flat=list.slice().sort((a,b)=>{const x=a.date||'',y=b.date||'';if(!x!==!y)return x?-1:1;return dir*x.localeCompare(y)||dir*((+a.rec.batch_no||0)-(+b.rec.batch_no||0));});
   }
   const S=stockSummary();
-  const fc=(k,l)=>`<div class="fc ${!_rbNew&&_rbFilter===k?'on':''}" onclick="_rbNew=false;_rbFilter='${k}';renderRoastedBeans()">${l}</div>`;
+  const fc=(k,l)=>`<div class="fc ${k==='new'?'new ':''}${_rbFilter===k?'on':''}" onclick="rbSetFilter('${k}')">${l}</div>`;
   const kc=(k,l)=>`<div class="fc ${_rbKind===k?'on':''}" onclick="_rbKind='${k}';renderRoastedBeans()">${l}</div>`;
-  const oc=(k,l)=>`<div class="fc ${_rbOS===k?'on':''}" data-k="${rbEsc(k)}" onclick="_rbOS=this.dataset.k;renderRoastedBeans()">${rbEsc(l)}</div>`;
-  const nHeld=all.filter(i=>i.held&&!i.frozen).length,nFrz=all.filter(i=>i.held&&i.frozen).length;
+  const oc=(w,k,l)=>`<div class="fc ${(w==='org'?_rbOrg:_rbShop)===k?'on':''}" data-k="${rbEsc(k)}" onclick="${w==='org'?'_rbOrg':'_rbShop'}=this.dataset.k;renderRoastedBeans()">${rbEsc(l)}</div>`;
+  // 맨 위 요약: 위 필터와 같은 기준 (마시는 중 = 실온 잔량이 있는 보유 배치, 냉동 = 냉동 봉지가 남은 배치). 무게는 냉동 봉지를 뺀 실온 잔량
+  const onItems=all.filter(rbOnList),nHeld=onItems.length,nFrz=all.filter(rbFrozenLeft).length;
+  const sumG=a=>a.reduce((s,i)=>s+rbRoomG(i),0),ownOn=onItems.filter(i=>i.kind==='own'),bOn=onItems.filter(i=>i.kind==='bought');
+  const ownK=new Set(ownOn.map(i=>i.bean&&i.bean.id?i.bean.id:i.rec.bean_name)).size,bK=new Set(bOn.map(i=>String(i.rec.name).replace(/\s+/g,''))).size;
   el.innerHTML=`<div class="sh"><div class="stl">원두 목록</div><div class="sh-btns"><button class="btn2 ps-open" onclick="openPasteReg('roasted')">📥 붙여넣기로 등록</button><button class="btn btn-sm" onclick="openRbForm()">+ 원두 등록</button></div></div>
-    <div class="rb-sum">마시는 중 <b>${nHeld}개</b>${nFrz?` · 🧊 냉동 ${nFrz}개`:''} · 🔥 내 로스팅 ${S.ownKinds}종 ≈ ${fmtWeight(S.ownG)} · 🛒 산 원두 ${S.boughtKinds}종 ≈ ${fmtWeight(S.boughtG)}</div>
+    <div class="rb-sum">마시는 중 <b>${nHeld}개</b> · 🧊 냉동 <b>${nFrz}개</b> · 🔥 내 로스팅 ${ownK}종 ≈ ${fmtWeight(sumG(ownOn))} · 🛒 산 원두 ${bK}종 ≈ ${fmtWeight(sumG(bOn))}</div>
     <input class="search" placeholder="원두 · 로스터리 · 원산지 · 컵노트 검색..." value="${rbEsc(_rbSearch)}" oninput="_rbSearch=this.value;renderRoastedBeans();const i=document.querySelector('#rbRoot .search');i.focus();i.setSelectionRange(i.value.length,i.value.length)">
-    <div class="filters">${fc('on','마시는 중')}${fc('done','다 마심·나눔')}${fc('all','전체')}<div class="fc new ${_rbNew?'on':''}" onclick="rbToggleNew()">🆕 안 마셔 본 것 (${nUnseen})</div></div>
+    <div class="filters">${fc('all','전체')}${fc('on','마시는 중')}${fc('new',`🆕 안 마셔 본 것 (${nUnseen})`)}${fc('frz','🧊 냉동')}${fc('done','다 마심·나눔')}</div>
     <div class="filters">${[['new','로스팅 최신순'],['old','오래된 순'],['stage','숙성 단계순']].map(([k,l])=>`<div class="fc ${_rbSort===k?'on':''}" onclick="_rbSort='${k}';renderRoastedBeans()">${l}</div>`).join('')}</div>
-    <div class="filters">${kc('all','모두')}${kc('own','🔥 내 로스팅')}${kc('bought','🛒 산 원두')}</div>
-    <div class="filters">${(origins.length||shops.length)?`<div class="frow">${oc('','전체')}${origins.map(o=>oc('origin:'+o,o)).join('')}</div>${shops.length?`<div class="frow">${shops.map(s=>oc('shop:'+s,s)).join('')}</div>`:''}`:''}</div>
+    <div class="filters">${kc('all','전체')}${kc('own','🔥 내 로스팅')}${kc('bought','🛒 산 원두')}</div>
+    <div class="filters">${origins.length?`<div class="frow">${oc('org','','전체')}${origins.map(o=>oc('org',o,o)).join('')}</div>`:''}${shops.length?`<div class="frow">${oc('shop','','전체')}${shops.map(x=>oc('shop',x.k,x.l)).join('')}</div>`:''}</div>
     <div class="rbg-list">${(flatMode?(flat.length?`<div class="rbg flat">${flat.map(it=>rbItemHtml(it,true)).join('')}</div>`:''):groups.map(rbGroupHtml).join(''))||
       `<div class="empty"><div class="empty-icon">🫘</div><div class="empty-text">${all.length?'맞는 원두가 없어요':'산 원두를 등록하거나 로스팅을 저장해 보세요'}</div></div>`}</div>`;
 }
@@ -163,7 +179,7 @@ function rbGroupHtml(g){
       ${g.notes?`<div class="rbg-n">🍑 ${rbEsc(g.notes)}</div>`:''}</div>
     ${g.items.map(it=>{it.grpShop=g.own?'':(g.shop||'');return rbItemHtml(it);}).join('')}</div>`;
 }
-function rbToggleNew(){_rbNew=!_rbNew;if(_rbNew&&_rbSort==='stage')_rbSort='old';renderRoastedBeans();}   // 켜면 로스팅 오래된 순으로 (오래된 것부터 먼저 마셔 볼 계획용)
+function rbSetFilter(k){_rbFilter=k;if(k==='new'&&_rbSort==='stage')_rbSort='old';renderRoastedBeans();}   // '안 마셔 본 것'을 켜면 로스팅 오래된 순으로 (오래된 것부터 먼저 마셔 볼 계획용)
 function rbItemHtml(it,flat){
   const own=it.kind==='own',r=it.rec,s=it.s;
   const cups=(db.dailycups||[]).filter(c=>c.bean_info&&(own?c.bean_info.roast_id===r.id:c.bean_info.rb_id===r.id));
@@ -185,16 +201,18 @@ function rbItemHtml(it,flat){
   const kd=own?'roast':'rb';
   const frzBtn=btn(it.frozen,`lbVacFrz('${kd}','${r.id}')`,it.frozen?'🧊 '+(frozenLeft(r)==null?'냉동 중':frozenLeft(r)+'봉')+' · 수정':'🧊 진공·냉동');
   const hist=cups.length?btn(0,`dcHistOpen('${own?'roast':'rb'}','${r.id}')`,`📜 마신 기록 ${cups.length}`):'';
-  const acts=hist+(own
+  const main=own
     ?btn(0,`roastToCup('${r.id}')`,'☕ 한 잔 기록')+frzBtn+btn(0,`lbRoastLabel('${r.id}')`,'🏷 로스팅 라벨')
       +btn(it.state==='gift',it.state?`setRoastState('${r.id}','gift')`:`lbVacOpen('roast','${r.id}','gift')`,'🎁 나눔')+btn(it.state==='done',`setRoastState('${r.id}','done')`,'다 마심')
     :btn(0,`openDailyCupRb('${r.id}')`,'☕ 한 잔 기록')+frzBtn+(it.held?btn(0,`lbVacOpen('rb','${r.id}','gift')`,'🎁 나눔'):'')
-      +btn(!it.held,`rbToggleDone('${r.id}')`,'다 마심'));
+      +btn(!it.held,`rbToggleDone('${r.id}')`,'다 마심');
+  // 다 마심·나눔으로 끝난 배치는 버튼을 접어 둠 — 작은 ⋯ 로 펼침 (마신 기록 보기만 그대로 보임)
+  const acts=it.held?hist+main:hist+`<span class="rbi-fold">${main}</span><button class="rbi-more" title="더 보기" onclick="this.parentNode.classList.toggle('open')">⋯</button>`;
   return `<div class="rbi ${own?'own':'bought'}${it.held?'':' off'}" onclick="${own?`openRoastDetail('${r.id}')`:`openRbForm('${r.id}')`}">
     <div class="rbi-top">${own||(!flat&&grpShop===(r.roastery||''))?'':`<span class="rb-shop">${rbEsc(r.roastery||'구매')}</span>`}<b>${own?bdLink(rbEsc(head),'r',r.id):rbEsc(head)}</b>${stBadge}</div>
     ${metaH?`<div class="rbi-meta">${metaH}</div>`:''}
     ${it.frozen?`<div class="rb-frz">${rbEsc(frozenText(r))}</div>`:''}
-    <div class="rbi-act" onclick="event.stopPropagation()">${acts}</div></div>`;
+    <div class="rbi-act${it.held?'':' ended'}" onclick="event.stopPropagation()">${acts}</div></div>`;
 }
 function rbToggleDone(id){
   const b=rbList().find(x=>x.id===id);if(!b)return;
@@ -234,6 +252,7 @@ function rbRenderForm(){
       <div class="fg"><label class="fl">원산지</label><select class="sel" onchange="_rbForm.origin=this.value"><option value="">선택 안 함</option>${
         Object.entries(BEAN_ORIGINS).map(([g,l])=>`<optgroup label="${g}">${l.map(o=>`<option${f.origin===o?' selected':''}>${o}</option>`).join('')}</optgroup>`).join('')}
         ${f.origin&&!origins.includes(f.origin)?`<option selected>${rbEsc(f.origin)}</option>`:''}</select></div>
+      <div class="fg"><label class="fl">지역 <span class="fl-hint">예: 시다마(Sidama) — 비워도 돼요</span></label><input class="inp" value="${rbEsc(f.region||'')}" oninput="_rbForm.region=this.value"></div>
       <div class="fg"><label class="fl">가공</label><div class="dc-chips">${RB_PROCESSES.map(p=>chip(f.process===p,p,`_rbForm.process=_rbForm.process==='${p}'?'':'${p}';rbRenderForm()`)).join('')}</div></div>
       <div class="fg"><label class="fl">로스팅 정도 <span class="fl-hint">로스터리 표기</span></label><div class="dc-chips">${RB_LEVELS.map(p=>chip(f.level===p,p,`_rbForm.level=_rbForm.level==='${p}'?'':'${p}';rbRenderForm()`)).join('')}</div></div>
       <div class="fr"><div class="fg"><label class="fl">가격 (원)</label><input class="inp" inputmode="numeric" value="${rbEsc(f.price)}" oninput="_rbForm.price=this.value.replace(/[^0-9]/g,'')"></div>
@@ -261,11 +280,11 @@ function rbSave(){
   if(!f.name.trim()){alert('원두 이름을 넣어 주세요.');return;}
   if(!f.roastery.trim()){alert('로스터리를 넣어 주세요.');return;}
   if(!f.roast_date){alert('로스팅 날짜를 넣어 주세요. (디개싱 일수 계산에 필요해요)');return;}
-  const data={id:f._id||('rb_'+genId()),name:f.name.trim(),alias:(()=>{const v=(f.alias||'').trim();return v&&v!==(f._autoAl||'')?v:'';})(),roastery:canonShop(f.roastery),roast_date:f.roast_date,buy_date:f.buy_date||'',
+  const data={id:f._id||('rb_'+genId()),name:f.name.trim(),alias:(()=>{const v=(f.alias||'').trim();return v&&v!==(f._autoAl||'')?v:'';})(),roastery:canonShop(f.roastery),region:(f.region||'').trim(),roast_date:f.roast_date,buy_date:f.buy_date||'',
     origin:f.origin||'',process:f.process||'',level:f.level||'',weight_g:f.weight_g?String(f.weight_g):'',price:f.price||'',
     cup_notes:(f.cup_notes||'').trim(),memo:(f.memo||'').trim(),status:f.status||RB_STATUS_ON,decaf:!!f.decaf,rest_min:String(parseInt(f.rest_min)||''),rest_max:String(parseInt(f.rest_max)||'')};
   const list=rbList();const i=list.findIndex(x=>x.id===data.id);
-  if(i>=0){list[i]={...list[i],...data};if(!list[i].alias)delete list[i].alias;}else{if(!data.alias)delete data.alias;list.push(data);}
+  if(i>=0){list[i]={...list[i],...data};if(!list[i].alias)delete list[i].alias;if(!list[i].region)delete list[i].region;}else{if(!data.alias)delete data.alias;if(!data.region)delete data.region;list.push(data);}
   saveDB();closeMo('moRbForm');renderRoastedBeans();
 }
 function rbDelete(){

@@ -554,7 +554,28 @@ function migrate20261202(){
    이아가즈는 잘못 넣었던 자투리 15g(이 정리의 앞 버전이 넣었을 수 있음)이 남아 있으면 지워 20g×3 으로 되돌림 */
 const MIGRATION_20261202C='frozen-actual-bags-20261202c';
 const MIGRATION_20261209='frozen-more-cleanup-20261209b';
+const MIGRATION_20261209C='origin-country-20261209c';
 /* 12/9: 냉동 진행 중(frozen_more) 표시는 폐기 — 냉동 배치도 원두 탭에 그대로 두기로 해서 남아 있을 수 있는 표시만 지움 */
+/* 12/9: 보유 중인 생두·원두의 원산지에 지역이 붙은 것("에티오피아 / 시다마(Sidama)")은 국가만 남기고 지역은 지역 칸(region)으로 — 원두 탭 원산지 칩을 국가 단위로 묶으려고.
+   이미 다 마신(원두 다 마심·생두 소진) 오래된 기록은 데이터를 안 고침(화면에서 국가로 묶임). 이전 값은 localStorage fix20261209c_info 에 */
+function migrate20261209c(){
+  if(!db)return false;
+  db.migrations=db.migrations||[];
+  if(db.migrations.includes(MIGRATION_20261209C))return false;
+  const info=[];
+  const fix=(rec,held)=>{
+    if(!rec||!held||!/\//.test(String(rec.origin||'')))return;
+    const parts=String(rec.origin).split('/').map(s=>s.trim()),country=parts[0],reg=parts.slice(1).filter(Boolean).join(' / ');
+    info.push({id:rec.id,origin:rec.origin,region:rec.region||''});
+    rec.origin=country;
+    if(reg){const cur=String(rec.region||'').trim();if(!cur)rec.region=reg;else if(!cur.includes(reg))rec.region=reg+' / '+cur;}
+  };
+  (db.beans||[]).forEach(b=>fix(b,b.status!=='소진'));
+  (db.roasted_beans||[]).forEach(b=>fix(b,b.status!=='다 마심'));
+  try{localStorage.setItem('fix20261209c_info',JSON.stringify(info));}catch(e){}
+  db.migrations.push(MIGRATION_20261209C);
+  return true;
+}
 function migrate20261209(){
   if(!db||!Array.isArray(db.roasts))return false;
   db.migrations=db.migrations||[];
@@ -597,6 +618,7 @@ function runDataFixes(){
   try{changed=migrate20261202()||changed;}catch(e){console.warn('냉동 표시 정리 실패',e);}
   try{changed=migrate20261202c()||changed;}catch(e){console.warn('냉동 기록 정리 실패',e);}
   try{changed=migrate20261209()||changed;}catch(e){console.warn('냉동 진행 표시 실패',e);}
+  try{changed=migrate20261209c()||changed;}catch(e){console.warn('원산지 국가 정리 실패',e);}
   try{changed=backfillRoastTimes()||changed;}catch(e){console.warn('로스팅 계산값 채우기 실패',e);}
   try{changed=reapplyRoastLevels()||changed;}catch(e){console.warn('로스팅 단계 다시 지정 실패',e);}
   try{changed=fixStockStatus()||changed;}catch(e){console.warn('재고 상태 정리 실패',e);}

@@ -1411,3 +1411,8 @@ html,body,button,.tb,.fc,.chip,.btn,.btn2,[onclick]{touch-action:manipulation;}
 .frz-go{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .frz-go span:first-child{color:#9fd3ff;font-weight:700}
 .lb-end{width:100%;margin-top:6px;font-size:13px;line-height:1.4;padding:8px 10px;white-space:normal}
+
+/* 2026-12-09 원두 탭: 끝난 배치(다 마심·나눔) 버튼 접기 — 작은 ⋯ 로 펼침 */
+.rbi-act.ended .rbi-fold{display:none}
+.rbi-act.ended.open .rbi-fold{display:contents}
+.rbi-act .rbi-more{min-width:34px;padding-left:0;padding-right:0;letter-spacing:1px}
