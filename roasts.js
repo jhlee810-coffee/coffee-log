@@ -206,7 +206,7 @@ function renderRoasts(){
       </div>
       <div class="ract-row lb-row" onclick="event.stopPropagation()">
         <button class="ract-st" onclick="lbRoastLabel('${r.id}')">🏷 로스팅 라벨 다시 출력</button>
-        ${st?'':`<button class="ract-st${r.frozen?' on':''}" onclick="lbVacFrz('roast','${r.id}')">🧊 ${r.frozen?(frozenLeft(r)==null?'냉동 중':frozenLeft(r)+'봉')+' · 수정':'진공·냉동'}</button>`}
+        <button class="ract-st${r.frozen?' on':''}" onclick="lbVacFrz('roast','${r.id}')">🧊 ${r.frozen?(frozenLeft(r)==null?'냉동 중':frozenLeft(r)+'봉')+' · 수정':'진공·냉동'}</button>
       </div>
     </div>`;
   }).join('')||'<div class="empty"><div class="empty-icon">🔥</div><div class="empty-text">로스팅 기록이 없습니다</div></div>';

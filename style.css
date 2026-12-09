@@ -1397,3 +1397,11 @@ html,body,button,.tb,.fc,.chip,.btn,.btn2,[onclick]{touch-action:manipulation;}
 .dh-info{font-size:13px;color:var(--text2);margin-top:2px;line-height:1.45}
 .dh-eval{font-size:13px;color:var(--amber);margin-top:4px;line-height:1.5}
 .dh-memo{font-size:12px;color:var(--muted);font-style:italic;margin-top:3px;line-height:1.45}
+
+/* 2026-12-09 냉동 라벨 "한 봉지씩" */
+.lb-seg{display:grid;grid-template-columns:1fr 1fr;gap:0;border:1px solid var(--b2);border-radius:10px;overflow:hidden;margin-bottom:10px}
+.lb-seg button{min-height:40px;background:var(--bg2);border:none;color:var(--text2);font-size:14px;font-weight:700;font-family:inherit;cursor:pointer}
+.lb-seg button.on{background:var(--amber);color:#222}
+.lb-have{font-size:13px;color:#9fd3ff;background:var(--bg3);border:1px solid var(--b1);border-radius:8px;padding:6px 10px;margin-bottom:8px}
+.lb-remi{min-width:0;width:100%;text-align:center;background:var(--bg3);border:1px solid var(--b2);border-radius:10px;font-size:20px;font-weight:800;color:var(--amber);outline:none;font-family:inherit;min-height:50px}
+.lb-sum .lb-ok{color:#7fd88a;font-weight:700}

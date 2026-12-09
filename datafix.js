@@ -59,6 +59,25 @@ function setFrozen(kind,id,on,info){
   saveDB();frozenRefresh();
   return true;
 }
+/* 냉동 봉지 하나 추가 (2026-12-09): 한 봉지씩 재서 출력할 때마다 호출. 이미 냉동한 배치면 냉동한 날은 그대로 두고 봉지만 더함.
+   저장 구조(한 봉지 g + 자투리 1봉)에 맞추려고 무게별 개수를 세서 정리: 무게가 1종류면 전부 꽉 찬 봉지, 2종류인데 한쪽이 1봉이면 그쪽이 자투리.
+   3종류 이상이거나 두 무게가 모두 2봉 이상이면 정확히 못 담아서 exact=false (봉지 수는 맞고 무게 합만 근사). '다 마심'·나눔으로 정리된 배치도 냉동 봉지가 생기면 다시 보유 중으로 돌림 */
+function frozenAddBag(kind,id,g){
+  const rec=frozenRec(kind,id);g=parseFloat(fmtG1(g));if(!rec||!(g>0))return null;
+  const m={},add=(x,c)=>{const k=fmtG1(x);if(k&&c>0)m[k]=(m[k]||0)+c;};
+  if(rec.frozen&&+rec.frozen_qty>0){const n=+rec.frozen_qty,last=parseFloat(rec.frozen_last)||0;add(rec.frozen_g,n-(last>0?1:0));add(last,last>0?1:0);}
+  add(g,1);
+  const keys=Object.keys(m).sort((a,b)=>m[b]-m[a]||(+b)-(+a)),qty=keys.reduce((s,k)=>s+m[k],0);let full,last=0,exact=true;
+  if(keys.length===1)full=keys[0];
+  else if(keys.length===2&&(m[keys[1]]===1||m[keys[0]]===1)){const one=m[keys[1]]===1?keys[1]:keys[0];last=one;full=keys.find(k=>k!==one);}
+  else{exact=false;full=keys[0];last=keys.find(k=>k!==full&&k===fmtG1(g))||keys[1];}   // 정확히 못 담음: 가장 많은 무게 + 이번 봉지(또는 다음으로 많은 것)
+  if(!rec.frozen)rec.frozen=today();
+  rec.frozen_g=full;rec.frozen_qty=String(qty);if(+last>0)rec.frozen_last=fmtG1(last);else delete rec.frozen_last;
+  if(frozenKind(rec)==='roast'){if(rec.stock_state==='done'||rec.stock_state==='gift')rec.stock_state='';}
+  else if(typeof RB_STATUS_DONE!=='undefined'&&rec.status===RB_STATUS_DONE)rec.status=RB_STATUS_ON;
+  saveDB();frozenRefresh();
+  return {exact,qty,text:frozenText(rec).replace('🧊 ','')};
+}
 /* 남은 냉동 봉지 구성 {fullLeft, fullG, lastLeft, lastG, left} — 수량 없이 얼린 옛 기록은 null */
 function frozenBags(rec){
   const n=+(rec&&rec.frozen_qty)||0;if(!rec||!rec.frozen||!(n>0))return null;
@@ -107,6 +126,7 @@ function fzRender(){
     <div class="lb-sum">${full>0?fmtG1(f.g)+'g×'+full:''}${full>0&&f.rem>0?' + ':''}${f.rem>0?fmtG1(f.rem)+'g':''}${full>0||f.rem>0?`${full>0?' = '+fmtG1(tot)+'g':''} · 총 ${full+(f.rem>0?1:0)}봉`:'봉지를 넣어 주세요'}</div>
     <div class="lb-frz" style="margin-bottom:10px">한 잔 기록을 저장하면 남은 봉지가 자동으로 1씩 줄어요(꽉 찬 봉지부터). 숫자가 안 맞으면 여기서 고치세요. 모두 0으로 저장하면 냉동이 풀려요.</div>
     <div class="fa" style="flex-wrap:wrap"><button class="btn2" onclick="closeMo('moFrz')">닫기</button>
+      <button class="btn2" onclick="fzAddBag('${f.kind}','${f.id}')">➕ 봉지 추가</button>
       <button class="btn2" onclick="fzReprint('${f.kind}','${f.id}')">🏷 라벨 다시</button>
       <button class="btn2" onclick="fzRelease('${f.kind}','${f.id}')">냉동 해제</button>
       <button class="btn btn-sm" onclick="fzSave('${f.kind}','${f.id}')">저장</button></div>`;
@@ -124,6 +144,7 @@ function fzSave(kind,id){
   saveDB();closeMo('moFrz');frozenRefresh();
 }
 function fzRelease(kind,id){closeMo('moFrz');setFrozen(kind,id,false);}
+function fzAddBag(kind,id){closeMo('moFrz');if(typeof lbVacOpen==='function')lbVacOpen(kind,id,'frz',false);}   // 한 봉지씩 재서 라벨 뽑고 냉동 기록에 더함
 function fzReprint(kind,id){closeMo('moFrz');if(typeof lbVacOpen==='function')lbVacOpen(kind,id,'frz',true);}
 /* 나눔(일부) — 잔량에서 빼기 위한 기록. rec.gifts=[{d:날짜,g:총 g}] */
 function giftedG(rec){return ((rec&&rec.gifts)||[]).reduce((s,x)=>s+(parseFloat(x.g)||0),0);}

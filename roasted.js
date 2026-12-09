@@ -186,9 +186,9 @@ function rbItemHtml(it,flat){
   const frzBtn=btn(it.frozen,`lbVacFrz('${kd}','${r.id}')`,it.frozen?'🧊 '+(frozenLeft(r)==null?'냉동 중':frozenLeft(r)+'봉')+' · 수정':'🧊 진공·냉동');
   const hist=cups.length?btn(0,`dcHistOpen('${own?'roast':'rb'}','${r.id}')`,`📜 마신 기록 ${cups.length}`):'';
   const acts=hist+(own
-    ?btn(0,`roastToCup('${r.id}')`,'☕ 한 잔 기록')+(it.state?'':frzBtn)+btn(0,`lbRoastLabel('${r.id}')`,'🏷 로스팅 라벨')
+    ?btn(0,`roastToCup('${r.id}')`,'☕ 한 잔 기록')+frzBtn+btn(0,`lbRoastLabel('${r.id}')`,'🏷 로스팅 라벨')
       +btn(it.state==='gift',it.state?`setRoastState('${r.id}','gift')`:`lbVacOpen('roast','${r.id}','gift')`,'🎁 나눔')+btn(it.state==='done',`setRoastState('${r.id}','done')`,'다 마심')
-    :btn(0,`openDailyCupRb('${r.id}')`,'☕ 한 잔 기록')+(it.held?frzBtn:'')+(it.held?btn(0,`lbVacOpen('rb','${r.id}','gift')`,'🎁 나눔'):'')
+    :btn(0,`openDailyCupRb('${r.id}')`,'☕ 한 잔 기록')+frzBtn+(it.held?btn(0,`lbVacOpen('rb','${r.id}','gift')`,'🎁 나눔'):'')
       +btn(!it.held,`rbToggleDone('${r.id}')`,'다 마심'));
   return `<div class="rbi ${own?'own':'bought'}${it.held?'':' off'}" onclick="${own?`openRoastDetail('${r.id}')`:`openRbForm('${r.id}')`}">
     <div class="rbi-top">${own||(!flat&&grpShop===(r.roastery||''))?'':`<span class="rb-shop">${rbEsc(r.roastery||'구매')}</span>`}<b>${own?bdLink(rbEsc(head),'r',r.id):rbEsc(head)}</b>${stBadge}</div>
