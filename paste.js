@@ -105,7 +105,7 @@ function pstProcRb(s){
 }
 function pstLevel(s){
   const t=String(s||'').replace(/\s+/g,'').toLowerCase();if(!t)return '';
-  return ({'라이트':'라이트','light':'라이트','미디엄라이트':'미디엄라이트','mediumlight':'미디엄라이트','미디엄':'미디엄','medium':'미디엄','미디엄다크':'미디엄다크','mediumdark':'미디엄다크','다크':'다크','dark':'다크'})[t]||String(s).trim();
+  return ({'라이트':'라이트','light':'라이트','라이트미디엄':'라이트 미디엄','미디엄라이트':'라이트 미디엄','lightmedium':'라이트 미디엄','mediumlight':'라이트 미디엄','미디엄':'미디엄','medium':'미디엄','미디엄다크':'미디엄 다크','mediumdark':'미디엄 다크','다크':'다크','dark':'다크'})[t]||String(s).trim();
 }
 
 /* ── 글 → 항목 ── */

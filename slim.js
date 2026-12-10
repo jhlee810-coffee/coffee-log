@@ -85,8 +85,7 @@ function slimDB(db,opt){
         const t=roastTimes(src);
         if(rec.pop_elapsed===t.pop_elapsed)delete rec.pop_elapsed;
         if(rec.total_time===t.total_time)delete rec.total_time;
-        const dv=roastDTRValue(src);
-        if(rec.roast_level&&dv!=null&&dtrToLevel(dv)===rec.roast_level)delete rec.roast_level;
+        if(rec.roast_level&&levelFromWeights(src)===rec.roast_level)delete rec.roast_level;
         if(rec.loss_pct===slLoss(src)&&slLoss(src)!=='')delete rec.loss_pct;
         if(rec.dtr_source==='time'&&rec.dtr_pct&&rec.dtr_pct===slRoastDtrStr(src))delete rec.dtr_pct;
         if(rec.dtr_source==='target'&&rec.dtr_target&&rec.dtr_target===rec.dtr_pct)delete rec.dtr_target;
@@ -143,7 +142,7 @@ function fatDB(sl){
     if(!('pop_elapsed' in r)&&t.pop_elapsed)r.pop_elapsed=t.pop_elapsed;
     if(!('total_time' in r)&&t.total_time)r.total_time=t.total_time;
     if(!('loss_pct' in r)){const l=slLoss(r);if(l!=='')r.loss_pct=l;}
-    if(!('roast_level' in r)){const dv=roastDTRValue(r);if(dv!=null)r.roast_level=dtrToLevel(dv);}
+    if(!('roast_level' in r)){const lv=levelFromWeights(r);if(lv)r.roast_level=lv;}
   });
   const cnt=slBatchCnt(sl);
   (sl.dailycups||[]).forEach(c=>{

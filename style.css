@@ -1417,3 +1417,6 @@ html,body,button,.tb,.fc,.chip,.btn,.btn2,[onclick]{touch-action:manipulation;}
 .rbi-act.ended.open .rbi-fold{display:contents}
 .rbi-act .rbi-more{min-width:34px;padding-left:0;padding-right:0;letter-spacing:1px}
 .rb-part{color:var(--muted);font-weight:600}
+
+/* 배전도 이름이 두 단어(라이트 미디엄·미디엄 다크)여도 낱말 중간에서 줄이 안 바뀌게 (2026-12-10) */
+.bd-zr .zn,.rlv{word-break:keep-all}

@@ -3,6 +3,7 @@
 // 불러오는 쪽: restWindow(x)(옛 호출 호환: 배치 없이 기본 규칙만) · restForRoast(r) · restForRb(b) · restForSel(sel) · restStage(age,w) · restScore(age,w)
 
 /* ═══ 1. 배전 수치 (0.0~10.0, 작을수록 라이트) ═══
+   ★ 2026-12-10: 이 수치는 배전도 이름이 아님(이름은 roasts.js roastLevel = 손실률 기준 하나). 미디엄 다크·다크의 숙성일 계산과 별점 학습의 "비슷한 배치" 가중치에만 씀
    기준: 케냐·에티오피아 워시드 2번 모드 DTR 12% · 손실 11.5% 안팎 = 3.0 (라이트의 한가운데)
    DTR 성분 = 3.0 + 0.35 × (DTR − 12)      → DTR 1%p ≈ 0.35 (이름 한 단계 ≈ DTR 3~4%p ≈ 1.05)
    손실 성분 = 3.0 + 0.8  × (손실% − 11.5)  → 손실 1%p ≈ 0.8
@@ -10,7 +11,6 @@
    손실은 weight_unreliable 아닌 기록만. 그 전 배치는 DTR만, DTR도 없으면 모드의 흔한 DTR로 추정 */
 const RL_REF=3.0;
 const RL_TYP_DTR={1:11,2:12,3:12,4:15,5:17,6:19,7:21,8:23};
-const RL_CUTS=[[2.475,'울트라 라이트'],[3.525,'라이트'],[4.575,'라이트-미디엄'],[5.975,'미디엄'],[7.725,'미디엄-다크']];
 function rlLoss(r){
   if(!r||r.weight_unreliable)return null;
   let l=parseFloat(r.loss_pct);
@@ -30,23 +30,16 @@ function roastLevelNum(r,kind){
   else v=lv!=null?lv:dv;
   return v==null?null:Math.max(0,Math.min(10,Math.round(v*10)/10));
 }
-function rlNameOf(v){if(v==null)return '';for(const [m,n] of RL_CUTS)if(v<m)return n;return '다크';}
-function roastLevelName(r){return typeof roastZone==='function'?roastZone(r):((r&&r.roast_level)||'');}   // 2026-11-30: 화면의 배전 구간 이름은 DTR 구간(alias.js roastZone)으로. 배전 수치(roastLevelNum)는 숙성 계산에만 씀
 
 /* ═══ 2. 기본값 ═══ (일)
-   내 로스팅: 시작 7 · 최적기 10~12(케냐·에티오피아 워시드) 또는 10~14(그 외) · 끝 28
-   배전 수치가 기준(3.0)보다 라이트하면: 한 단계(1.05)당 시작 +1일 · 최적기 +1.5일 (최대 3단계), 진하면 같은 비율로 당김. 0.5단계 미만이면 그대로
-   끝은 28일 그대로, 수치 5.5 넘는 강배전만 0.5 올라갈 때마다 1일씩 당김(최대 6일)
+   내 로스팅 (2026-12-10, 배전도는 손실률 기준 roastLevel):
+     · 울트라 라이트·라이트·라이트 미디엄·미디엄(과 배전도를 모르는 것): 시작 21 · 최적기 24~30 · 끝 42. 원산지 예외·배전 수치에 따른 미세 조정 없음
+       별점 학습은 뒤로 미는 것만: 시작 21일·최적기 24~30일보다 앞당기지 못함
+     · 미디엄 다크·다크: 예전 계산 그대로 — 시작 7 · 최적기 10~12(케냐·에티오피아 워시드)/10~14, 배전 수치만큼 밀고, 끝 28(수치 5.5 넘으면 당김)
    구매 원두: 시작 = 입력한 시작일(rest_min, 없으면 7) · 끝 = 입력한 끝(rest_max, 없으면 28) · 최적기 = 시작+5~7 (입력 없으면 12~14) */
 const REST_DEF={start:7,oMinWash:10,oMaxWash:12,oMax:14,end:28};
-/* 2026-12-01: 내가 로스팅한 에티오피아 워시드 중 아주 라이트·라이트(DTR 12 미만)는 기본 3주(21일 전후)가 최적기. 시작 14일 · 최적기 20~22일 · 끝 35일.
-   (케냐 워시드와 미디엄 이상은 위의 기본값 그대로. 생두에 직접 넣은 rest_min/max 와 내 평가 학습은 예전처럼 이 기본값 위에 얹힘) */
-const REST_ETH_LIGHT={start:14,optMin:20,optMax:22,end:35,label:'에티오피아 워시드 라이트 3주'};
-const REST_LIGHT_ZONES=['아주 라이트','라이트'];
-function restIsEthWash(x){
-  const o=(x.origin||'')+' '+(x.name||x.bean_name||''),p=(x.process||'')+' '+(x.name||x.bean_name||'');
-  return /에티오피아|ethiopia/i.test(o)&&/wash|워시드/i.test(p);
-}
+const REST_LIGHT={start:21,optMin:24,optMax:30,end:42};
+const REST_DARK_ZONES=['미디엄 다크','다크'];
 function restNorm(w){
   w.start=Math.max(2,Math.round(w.start));
   w.optMin=Math.max(w.start+2,Math.round(w.optMin));
@@ -59,7 +52,8 @@ function restIsWash(x){
   const o=(x.origin||'')+' '+(x.name||x.bean_name||''),p=(x.process||'')+' '+(x.name||x.bean_name||'');
   return /케냐|에티오피아|kenya|ethiopia/i.test(o)&&/wash|워시드/i.test(p);
 }
-function restDefaultOwn(x,level){
+function restDefaultOwn(x,level,zone){
+  if(!REST_DARK_ZONES.includes(zone))return restNorm({...REST_LIGHT,label:'내 로스팅 기본',level});
   const wash=restIsWash(x);
   let start=REST_DEF.start,oMin=REST_DEF.oMinWash,oMax=wash?REST_DEF.oMaxWash:REST_DEF.oMax,end=REST_DEF.end,label=wash?'케냐·에티오피아 워시드':'기본';
   if(level!=null){
@@ -110,7 +104,7 @@ function restDaysBetween(a,b){
 function restSig(){
   const L=k=>((db&&db[k])||[]);
   return [L('dailycups').map(c=>c.id+(c.stars||'')+(c.sweet||'')+((c.bean_info||{}).frozen||'')).join(','),L('cuppings').length,L('easycups').length,
-    L('roasts').map(r=>r.id+(r.loss_pct||'')+(r.dtr_pct||'')+(r.weight_unreliable?1:0)).join(','),L('roasted_beans').map(b=>b.id+(b.rest_min||'')+'-'+(b.rest_max||'')+(b.roast_date||'')).join(','),L('beans').length].join('|');
+    L('roasts').map(r=>r.id+(r.roast_level||'')+(r.input_g||'')+'/'+(r.output_g||'')+(r.loss_pct||'')+(r.dtr_pct||'')+(r.weight_unreliable?1:0)).join(','),L('roasted_beans').map(b=>b.id+(b.rest_min||'')+'-'+(b.rest_max||'')+(b.roast_date||'')).join(','),L('beans').length].join('|');
 }
 function restData(){
   if(typeof db==='undefined'||!db)return {ev:[],roastById:{},beanById:{},rbById:{},delta:null};
@@ -219,9 +213,8 @@ function restForRoast(r){
   const D=restData(),key='r:'+r.id;if(D.memo[key])return D.memo[key];
   const bean=D.beanById[r.bean_id]||(db.beans||[]).find(b=>b.name===r.bean_name)||{};
   const x={name:r.bean_name,origin:bean.origin,process:bean.process};
-  const lvC=roastLevelNum(r,'cross');
-  let def=restDefaultOwn(x,lvC);
-  if(restIsEthWash(x)&&REST_LIGHT_ZONES.includes(roastLevelName(r)))def=restNorm({...REST_ETH_LIGHT,level:lvC});   // 에티 워시드 라이트 → 3주
+  const lvC=roastLevelNum(r,'cross'),zone=roastZone(r),dark=REST_DARK_ZONES.includes(zone);
+  let def=restDefaultOwn(x,lvC,zone);
   const mn=parseInt(bean.rest_min),mx=parseInt(bean.rest_max);   // 생두에 직접 넣은 값은 기본값 대신 (옛 방식: 최적기 구간)
   if(mn>0||mx>0){def=restNorm({start:Math.max(3,(mn>0?mn:def.optMin)-3),optMin:mn>0?mn:def.optMin,optMax:mx>0?mx:def.optMax,end:def.end,label:'직접 지정',own:true,level:lvC});}
   const beanKey=r.bean_id||('n:'+r.bean_name),lvS=roastLevelNum(r,'same');
@@ -244,7 +237,11 @@ function restForRoast(r){
       if((L=restLearn(pool,4)))scope='group';
     }
   }
-  const w=restBlend(def,L);w.scope=scope;w.level=lvC;w.levelName=roastLevelName(r);w.kind='own';
+  const w=restBlend(def,L);
+  if(!dark&&!def.own){   // 라이트~미디엄: 학습은 뒤로 미는 것만 — 시작 21일·최적기 24~30일보다 앞당기지 못함
+    w.start=Math.max(w.start,def.start);w.optMin=Math.max(w.optMin,def.optMin);w.optMax=Math.max(w.optMax,def.optMax);restNorm(w);
+  }
+  w.scope=scope;w.level=lvC;w.levelName=zone;w.kind='own';
   return (D.memo[key]=w);
 }
 function restForRb(b){

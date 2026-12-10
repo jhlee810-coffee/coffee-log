@@ -4,7 +4,7 @@
 // 열기: openBoardBean(생두id) / openBoardRoast(로스팅id) / openBoardRb(산 원두id) — bdLink(html,'b'|'r'|'rb',id) 로 이름을 눌러 열리게 함
 
 let _bd=null;   // {kind,id,sort:'dated'|'loss'|'lossd',open:{rid:true},allRecipes:false}
-const BD_ZONES=['아주 라이트','라이트','미디엄','미디엄 다크','다크'];
+const BD_ZONES=['울트라 라이트','라이트','라이트 미디엄','미디엄','미디엄 다크','다크'];
 
 function bdLink(html,kind,id){return `<span class="bd-lnk" onclick="event.stopPropagation();${kind==='b'?'openBoardBean':kind==='r'?'openBoardRoast':'openBoardRb'}('${id}')">${html}</span>`;}
 function openBoardBean(id){if(!(db.beans||[]).some(b=>b.id===id))return;_bd={kind:'b',id,sort:'dated',open:{},allRecipes:false};bdRender();openMo('moBoard');const m=document.querySelector('#moBoard .mbox');if(m)m.scrollTop=0;}

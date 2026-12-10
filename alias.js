@@ -4,9 +4,7 @@
 
 /* ═══ ✏️ 설정 (바꾸고 싶으면 여기 숫자만) ═══ */
 // 이른 시음 기준 일째: 이 날수보다 일찍 마신 한 잔은 흐리게 + "이른 시음" 배지 (구간 이름은 roasts.js ROAST_LEVELS 와 같아야 함)
-const EARLY_DAYS={'아주 라이트':14,'라이트':10,'미디엄':7,'미디엄 다크':5,'다크':3};
-// 옛 기록(DTR 없이 직접 고른 옛 이름) → 새 구간 이름
-const OLD_LEVEL_MAP={'울트라 라이트':'아주 라이트','라이트-미디엄':'미디엄','미디엄-다크':'미디엄 다크'};
+const EARLY_DAYS={'울트라 라이트':14,'라이트':10,'라이트 미디엄':8,'미디엄':7,'미디엄 다크':5,'다크':3};
 
 /* ═══ 1. 배전 구간 · DTR · 손실 한 줄 ═══ */
 function alRoastDtr(r){
@@ -16,10 +14,8 @@ function alRoastDtr(r){
   if(d==null||isNaN(d)){const p=parseFloat(r.dtr_pct);d=p>0?p:null;}
   return d;
 }
-function roastZone(r){   // 구간 이름 (DTR 로 그때그때 계산, DTR 이 없으면 저장된 이름)
-  const d=alRoastDtr(r);
-  if(d!=null&&typeof dtrToLevel==='function'){const z=dtrToLevel(d);if(z)return z;}
-  const s=(r&&r.roast_level)||'';return OLD_LEVEL_MAP[s]||s;
+function roastZone(r){   // 배전도 이름 — roasts.js roastLevel(손실률 기준) 하나만 씀
+  return typeof roastLevel==='function'?roastLevel(r):((r&&r.roast_level)||'');
 }
 function roastDtrUncertain(r){return !!(r&&(r.false_pop||r.weak_pop||(r.false_pop_times&&r.false_pop_times.length)));}
 function alEsc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
@@ -34,8 +30,8 @@ function alLoss(r){   // 손실률 {v,bad}  (정전기로 무게가 부정확한
    · 날짜: 설명 없이 적힌 날짜 = 로스팅 날짜 ("11/7", "로스팅"이라는 말 안 붙임). 그 밖의 날짜는 꼭 설명: "구매 11/9" "냉동 12/2" "12/2 마신 잔"
    · 산 원두 이름 줄: [로스터리 칩] 원두 이름 11/7 / 내 로스팅 이름 줄: 원두 이름 11/4 · 3번 (칩이 없는 것 자체가 내 로스팅)
    · 내 로스팅 정보 줄(고정 순서): 구간(색 글씨) · 모드 2 · DTR 12% · 손실 11.3%  ← roastInfoHtml / roastInfoTxt 하나만 씀
-   · 구간 글자: '아주 라이트'는 화면 글자만 '라이트'(zoneDisp), 색은 원래 구간 색(연두) 그대로. 내부 값·계산은 두 단계 그대로 */
-function zoneDisp(z){return z==='아주 라이트'?'라이트':(z||'');}
+   · 구간 글자: '울트라 라이트'는 화면 글자만 '라이트'(zoneDisp), 색은 원래 구간 색(연두) 그대로. 내부 값·계산은 두 단계 그대로 */
+function zoneDisp(z){return z==='울트라 라이트'?'라이트':(z||'');}
 function zoneHtml(z){if(!z)return '';const lc=typeof levelColor==='function'?levelColor(z):'inherit';return `<b class="zn" style="color:${lc}">${alEsc(zoneDisp(z))}</b>`;}
 function roastModeTxt(r){return r&&r.mode?'모드 '+r.mode:'';}
 /* 한 군데에서 만드는 정보 줄. p = {zone, mode, dtr(숫자), unc(DTR 불확실), L({v,bad})} — 기록이 지워진 스냅샷도 같은 모양으로 */

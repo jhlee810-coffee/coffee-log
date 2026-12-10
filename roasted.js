@@ -3,7 +3,7 @@
 //
 // ✏️ 고르는 항목 (바꾸고 싶으면 여기)
 const RB_PROCESSES=['워시드','내추럴','허니','무산소','기타'];
-const RB_LEVELS=['라이트','미디엄라이트','미디엄','미디엄다크','다크'];
+const RB_LEVELS=['라이트','라이트 미디엄','미디엄','미디엄 다크','다크'];
 const RB_WEIGHTS=[100,150,200,250,500];
 const RB_STATUS_ON='마시는 중', RB_STATUS_DONE='다 마심';
 
@@ -254,7 +254,7 @@ function rbRenderForm(){
         ${f.origin&&!origins.includes(f.origin)?`<option selected>${rbEsc(f.origin)}</option>`:''}</select></div>
       <div class="fg"><label class="fl">지역 <span class="fl-hint">예: 시다마(Sidama) — 비워도 돼요</span></label><input class="inp" value="${rbEsc(f.region||'')}" oninput="_rbForm.region=this.value"></div>
       <div class="fg"><label class="fl">가공</label><div class="dc-chips">${RB_PROCESSES.map(p=>chip(f.process===p,p,`_rbForm.process=_rbForm.process==='${p}'?'':'${p}';rbRenderForm()`)).join('')}</div></div>
-      <div class="fg"><label class="fl">로스팅 정도 <span class="fl-hint">로스터리 표기</span></label><div class="dc-chips">${RB_LEVELS.map(p=>chip(f.level===p,p,`_rbForm.level=_rbForm.level==='${p}'?'':'${p}';rbRenderForm()`)).join('')}</div></div>
+      <div class="fg"><label class="fl">로스팅 정도 <span class="fl-hint">로스터리 표기</span></label><div class="dc-chips">${RB_LEVELS.concat(f.level&&!RB_LEVELS.includes(f.level)?[f.level]:[]).map(p=>chip(f.level===p,p,`_rbForm.level=_rbForm.level==='${p}'?'':'${p}';rbRenderForm()`)).join('')}</div></div>
       <div class="fr"><div class="fg"><label class="fl">가격 (원)</label><input class="inp" inputmode="numeric" value="${rbEsc(f.price)}" oninput="_rbForm.price=this.value.replace(/[^0-9]/g,'')"></div>
         <div class="fg"><label class="fl">구매일</label><input class="inp" type="date" value="${rbEsc(f.buy_date)}" onchange="_rbForm.buy_date=this.value"></div></div>
       <div class="fg"><label class="fl">컵노트 <span class="fl-hint">탭해서 추가·제거</span></label><input class="inp" placeholder="예: 자스민, 복숭아, 꿀" value="${rbEsc(f.cup_notes)}" oninput="_rbForm.cup_notes=this.value">

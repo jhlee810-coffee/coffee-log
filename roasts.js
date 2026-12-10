@@ -3,30 +3,41 @@ const BINBON_MODES={1:460,2:445,3:397,4:406,5:470,6:363,7:406,8:459};
 let rFilterKey='all';
 let rSortDir='desc'; // desc=최신순, asc=번호순(오래된것부터)
 
-/* ✏️ 로스팅 단계 기준 (DTR %, min 이상 ~ 다음 min 미만). 4% 미만은 비워 둠.
-   여기를 바꾸면 앱을 열 때 DTR이 있는 기존 기록도 새 기준으로 다시 붙음 (datafix.js reapplyRoastLevels)
-   color: 앱 안 배지·글자 색 (빈본 타이머 화면 색은 따로) */
-const ROAST_LEVELS=[   // 2026-11-30: 8 미만 아주 라이트 / 8~12 라이트 / 12~15 미디엄 / 15~19 미디엄 다크 / 19~ 다크 (min 이상 ~ 다음 min 미만)
-  {min:0,  label:'아주 라이트', color:'#c9e7a0'},  // 연두빛 — 생두 색이 남아 있는 아주 밝은 단계
-  {min:8,  label:'라이트',      color:'#ffd966'},  // 밝은 노랑
-  {min:12, label:'미디엄',      color:'#f5893a'},  // 주황
-  {min:15, label:'미디엄 다크', color:'#e0663a'},  // 적갈
-  {min:19, label:'다크',        color:'#c8553f'},  // 짙은 적갈
+/* ✏️ 배전도 기준 — 앱 전체에서 이것 하나만 씀 (2026-12-10: DTR 기준 폐지, 손실률 기준)
+   손실률 = (투입 g − 배출 g) ÷ 투입 g × 100 → 소수 첫째 자리로 반올림 → min 이상 ~ 다음 min 미만. 수분율 보정 안 함, DTR 은 안 씀.
+   투입·배출 무게가 없는 기록만 저장된 이름(roast_level)을 씀. 화면 글자는 zoneDisp(alias.js): 울트라 라이트도 '라이트' (색으로 구분)
+   color: 앱 안 배지·글자 색 (밝은색 → 어두운색) */
+const ROAST_LEVELS=[
+  {min:0,    label:'울트라 라이트', color:'#c9e7a0'},  // 연두
+  {min:10.5, label:'라이트',       color:'#ffd966'},  // 밝은 노랑
+  {min:11.5, label:'라이트 미디엄', color:'#ffb04d'},  // 호박색
+  {min:12.5, label:'미디엄',       color:'#f9843a'},  // 주황
+  {min:13.5, label:'미디엄 다크',   color:'#ec6350'},  // 붉은색
+  {min:14.5, label:'다크',         color:'#bd8466'},  // 갈색
 ];
-function dtrToLevel(dtr){
-  const d=parseFloat(dtr);
-  if(!d||d<ROAST_LEVELS[0].min) return '';
-  let out='';ROAST_LEVELS.forEach(l=>{if(d>=l.min)out=l.label;});
+const LEVEL_RENAME={'아주 라이트':'울트라 라이트','라이트-미디엄':'라이트 미디엄','라이트미디엄':'라이트 미디엄','미디엄-다크':'미디엄 다크','미디엄다크':'미디엄 다크'};   // 옛 이름
+function roastLossPct(r){
+  const i=parseFloat(r&&r.input_g),o=parseFloat(r&&r.output_g);
+  return i>0&&o>0&&o<=i?+((i-o)/i*100+1e-9).toFixed(1):null;
+}
+function levelOfLoss(l){
+  if(l==null||l===''||isNaN(+l))return '';
+  let out=ROAST_LEVELS[0].label;ROAST_LEVELS.forEach(x=>{if(+l>=x.min)out=x.label;});
   return out;
 }
+function levelFromWeights(r){return levelOfLoss(roastLossPct(r));}
+function roastLevel(r){   // ★ 배전도 이름은 어디서나 이 함수 (alias.js roastZone 이 그대로 부름)
+  const w=levelFromWeights(r);if(w)return w;
+  const s=(r&&r.roast_level)||'';return LEVEL_RENAME[s]||s;
+}
 function levelColor(label){const l=ROAST_LEVELS.find(x=>x.label===label);return l?l.color:'#9aa0a6';}
-function roastLevelRule(){return ROAST_LEVELS.map(l=>l.min+':'+l.label).join('|');}
 /* 로스팅 폼: 단계 고르기 (DTR이 계산되면 자동 선택, 없을 때만 직접 고름) */
 function renderLevelChips(){
   const el=document.getElementById('rlChips');if(!el)return;
   const cur=document.getElementById('f_rl').value,auto=el.dataset.auto==='1';
-  el.innerHTML=ROAST_LEVELS.map(l=>`<span class="pchip lvl-chip${cur===l.label?' on':''}${auto?' auto':''}" style="--lc:${l.color}" onclick="pickLevel('${l.label}')">${l.label}</span>`).join('');
-  const h=document.getElementById('rlHint');if(h)h.textContent=auto?'DTR로 자동 지정':'DTR이 없으면 직접 고르기';
+  el.innerHTML=ROAST_LEVELS.map(l=>`<span class="pchip lvl-chip${cur===l.label?' on':''}${auto?' auto':''}" style="--lc:${l.color}" onclick="pickLevel('${l.label}')">${zoneDisp(l.label)}</span>`).join('');
+  const h=document.getElementById('rlHint');if(h)h.textContent=auto?'손실률로 자동 지정':'투입·배출 무게가 없으면 직접 고르기';
+  const a=document.getElementById('ac_level');if(a){a.textContent='레벨 '+(cur?zoneDisp(cur):'—');a.style.color=cur?levelColor(cur):'';a.style.borderColor=cur?levelColor(cur):'';}
 }
 function renderRssChips(){
   const el=document.getElementById('rssChips');if(!el)return;const cur=document.getElementById('f_rss').value;
@@ -179,7 +190,7 @@ function renderRoasts(){
       </div>`;
     }
 
-    const lvn=typeof roastLevelName==='function'?roastLevelName(r):r.roast_level,lc=levelColor(lvn);
+    const lvn=roastZone(r),lc=levelColor(lvn);
     const metaParts=[bean.origin,bean.shop,beanPrice?String(beanPrice):'',beanMonth?'구매 '+beanMonth:''].filter(Boolean).join('  ·  ');
     const statsLine=[r.mode?`모드${r.mode}`:'',dtr?`DTR ${dtr}%`:'',loss?`손실율 ${loss}%`:'',r.input_g?`투입 ${r.input_g}g`:''].filter(Boolean).join('   ');
 
@@ -220,7 +231,7 @@ function openRoastDetail(id){
   const sorted=[...db.roasts].sort((a,b)=>a.date>b.date?1:-1);
   const serial=sorted.findIndex(x=>x.id===id)+1;
   const bean=beanOfRoast(r)||{};
-  const lvn=typeof roastLevelName==='function'?roastLevelName(r):r.roast_level,lc=levelColor(lvn);
+  const lvn=roastZone(r),lc=levelColor(lvn);
   const ae2=BINBON_MODES[+r.mode];
   let popElapsedStr='',ejElapsedStr='',devSec=null;
   if(ae2&&r.pop_time) popElapsedStr=fmtMS(ae2-toSec(r.pop_time));
@@ -361,7 +372,8 @@ function calcRoastLive(){
   const ig=parseFloat(document.getElementById('f_ri').value)||0;
   const og=parseFloat(document.getElementById('f_ro').value)||0;
   const mode=+document.getElementById('f_rm').value;
-  let lossStr='—',dtrStr='—',levelStr='—';
+  let lossStr='—',dtrStr='—';
+  const levelStr=levelFromWeights({input_g:ig,output_g:og});
   if(ig&&og)lossStr=((ig-og)/ig*100).toFixed(1)+'%';
   const e=roastFormEject();
   // 배출 조정 표시
@@ -374,15 +386,14 @@ function calcRoastLive(){
   }
   if(document.getElementById('f_rp').value&&e&&!BINBON_MODES[mode])dtrStr='모드 선택 필요';
   const r=roastFormDTR();
-  if(r){dtrStr=(r.source==='target'?String(r.dtr):r.dtr.toFixed(1))+'%'+(r.source==='target'?' (목표)':'');levelStr=dtrToLevel(r.dtr)||'—';}
+  if(r){dtrStr=(r.source==='target'?String(r.dtr):r.dtr.toFixed(1))+'%'+(r.source==='target'?' (목표)':'');}
   const h=document.getElementById('ejBaseHint');
   if(h){const t=document.getElementById('f_rdt').value;const et=document.getElementById('f_rejt').value;h.textContent=t?`타이머 목표 DTR ${t}% 배출 시점`:et?`타이머 목표 배출 ${et} 시점`:'빈본 화면의 남은 시간 (자동배출은 0:00)';}
   document.getElementById('ac_loss').textContent='손실율 '+lossStr;
   document.getElementById('ac_dtr').textContent='DTR '+dtrStr;
-  document.getElementById('ac_level').textContent='레벨 '+levelStr;
   const chips=document.getElementById('rlChips');
-  if(levelStr!=='—'){document.getElementById('f_rl').value=levelStr;if(chips)chips.dataset.auto='1';}
-  else if(chips&&chips.dataset.auto==='1'){chips.dataset.auto='';document.getElementById('f_rl').value='';}  // DTR이 없어지면 직접 고르게
+  if(levelStr){document.getElementById('f_rl').value=levelStr;if(chips)chips.dataset.auto='1';}
+  else if(chips&&chips.dataset.auto==='1'){chips.dataset.auto='';document.getElementById('f_rl').value='';}  // 무게가 없어지면 직접 고르게
   renderLevelChips();
 }
 
@@ -417,9 +428,9 @@ function openRoastForm(id, prefill){
     document.getElementById('f_rbase').value=(id?(r.dtr_target?base:''):(p.dtr_target?base:''));
   }
   document.getElementById('f_rn').value=r.notes||p.notes||'';
-  document.getElementById('f_ri').value=r.input_g||p.input_g||'120';
-  document.getElementById('f_ro').value=r.output_g||p.output_g||'100';
-  document.getElementById('f_rl').value=r.roast_level||p.roast_level||'';
+  document.getElementById('f_ri').value=r.input_g||p.input_g||(id?'':'120');
+  document.getElementById('f_ro').value=r.output_g||p.output_g||'';   // 비워 둠: 배출 무게가 곧 배전도라 기본값을 넣지 않음
+  document.getElementById('f_rl').value=roastLevel({roast_level:r.roast_level||p.roast_level||''});
   {const c=document.getElementById('rlChips');if(c)c.dataset.auto='';}
   document.getElementById('f_rb2').value=r.time_basis||'잔여';
   document.getElementById('f_rst').value=r.start_time||p.start_time||'';
@@ -481,7 +492,7 @@ function saveRoast(){
   const ej=ejx?fmtSigned(Math.max(0,ejx.actual)):'';
   const dr=roastFormDTR();
   const dtr=dr?(dr.source==='target'?String(dr.dtr):dr.dtr.toFixed(1)):'';
-  const autoLevel=dtr?dtrToLevel(dtr):'';
+  const autoLevel=levelFromWeights({input_g:ig,output_g:og});
   const manualLevel=document.getElementById('f_rl').value;
   const data={
     id:id||genId(),

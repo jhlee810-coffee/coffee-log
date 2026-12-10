@@ -156,8 +156,8 @@ function dcBatchNo(s){const r=dcLiveRoast(s);return (r&&r.batch_no)||(s&&s.roast
 function dcSnapInfoParts(s){   // 내 로스팅 스냅샷 → 정보 줄 조각 (기록이 살아 있으면 기록에서, 지워졌으면 스냅샷 값)
   const r=dcLiveRoast(s);if(r)return roastInfoOf(r);
   if(!s||!s.roast_id)return null;
-  const d=s.dtr&&!isNaN(+s.dtr)?+s.dtr:null;
-  return {zone:d!=null&&typeof dtrToLevel==='function'?dtrToLevel(d):'',mode:s.mode||'',dtr:d,unc:false,L:dcLossOfSnap(s)};
+  const d=s.dtr&&!isNaN(+s.dtr)?+s.dtr:null,L=dcLossOfSnap(s);
+  return {zone:L&&typeof levelOfLoss==='function'?levelOfLoss(L.v):'',mode:s.mode||'',dtr:d,unc:false,L};
 }
 function dcSnapInfoHtml(s,opt){const p=dcSnapInfoParts(s);return p?roastInfoPartsHtml(p,opt):'';}
 function dcSnapInfoTxt(s,opt){const p=dcSnapInfoParts(s);return p?roastInfoPartsTxt(p,opt):'';}
@@ -1099,7 +1099,7 @@ function dcAnaDegas(recs){
   const hi=sel.filter(r=>+r.stars>=4),first=hi.length?Math.min(...hi.map(r=>+r.degas_days)):null;
   const fact=hi.length?`별 4 이상이 처음 나온 날: <b>${first}일째</b> (${sel.length}잔 중 ${hi.length}잔)`:`별 4 이상이 아직 없어요 (${sel.length}잔)`;
   const big=keys.filter(k=>cats[k].length>=3||k===_dcACat),small=keys.filter(k=>!big.includes(k));   // 기록 적은 카테고리는 접어 둠
-  // 카테고리 칩: 구간 이름은 화면 글자 '라이트'(아주 라이트 포함)로, 색은 원래 구간 색 (노랑/연두로 구분)
+  // 카테고리 칩: 구간 이름은 화면 글자 '라이트'(울트라 라이트 포함)로, 색은 원래 구간 색 (노랑/연두로 구분)
   const catHtml=k=>{const I=dcInfo(cats[k][0]);if(I.kind==='rb'||!I.zone)return dcEsc(k);return dcEsc(k.slice(0,k.lastIndexOf(' · ')+3))+zoneHtml(I.zone);};
   const chips=dcChipRow([...(_dcCatMore?keys:big).map(k=>({v:k,l:`${k} (${cats[k].length})`,h:`${catHtml(k)} (${cats[k].length})`,dim:cats[k].length<3}))],_dcACat,'ACat')+(small.length?`<div class="dc-frow"><div class="fc" onclick="_dcCatMore=!_dcCatMore;dcRerender()">${_dcCatMore?'기록 적은 카테고리 접기 ▴':`기록 적은 카테고리 ${small.length}개 ▾`}</div></div>`:'');
   return `<div class="dc-card"><div class="dc-ana-t">① 카테고리별 디게싱 <span class="dc-opt">며칠째부터 맛있어지나</span></div>

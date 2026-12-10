@@ -66,18 +66,9 @@ function lbRoastData(r){
   const md=r.mode?`${r.mode}${dtr?'-'+dtr+'%':''}`:(dtr?dtr+'%':'—');
   let loss=r.loss_pct;
   if(!loss&&+r.input_g>0&&+r.output_g>0)loss=((+r.input_g-+r.output_g)/+r.input_g*100).toFixed(1);
-  let lvl='';try{lvl=(typeof roastZone==='function'?roastZone(r):'')||r.roast_level||(typeof dtrToLevel==='function'&&dtr?dtrToLevel(dtr):'');}catch(e){}
-  return {date:lbDate(r.date),batch:r.batch_no?`${alMD(r.date)} · #${r.batch_no}`:alMD(r.date),md,level:lbLevel3(lvl),pop:r.pop_elapsed||'—',total:r.total_time||'—',
+  const lvl=typeof roastZone==='function'?zoneDisp(roastZone(r)):'';   // 배전도 이름 그대로 (울트라 라이트는 '라이트')
+  return {date:lbDate(r.date),batch:r.batch_no?`${alMD(r.date)} · #${r.batch_no}`:alMD(r.date),md,level:lvl,pop:r.pop_elapsed||'—',total:r.total_time||'—',
     loss:loss?loss+'%':'—',out:r.output_g?r.output_g+'g':'—'};
-}
-/* 로스팅 단계를 라벨에는 세 가지로만: 울트라 라이트·라이트 → 라이트 / 라이트-미디엄·미디엄·미디엄-다크 → 미디엄 / 다크 → 다크 */
-function lbLevel3(name){
-  name=String(name||'').replace(/\s+/g,'');if(!name)return '';
-  if(name==='울트라라이트'||name==='라이트')return '라이트';
-  if(/미디엄|미디움/.test(name))return '미디엄';
-  if(/다크/.test(name))return '다크';
-  if(/라이트/.test(name))return '라이트';
-  return '';
 }
 function lbVacRoastData(r,g){
   const b=(typeof beanOfRoast==='function'?beanOfRoast(r):null)||{};

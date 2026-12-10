@@ -273,8 +273,6 @@ function migrate20261106d(){
   return true;
 }
 
-/* 로스팅 단계 기준(roasts.js ROAST_LEVELS)이 바뀌었으면 DTR 있는 기록을 새 기준으로 다시 지정.
-   DTR 없는 기록은 폼에서 고른 단계 그대로 */
 function roastDTRValue(r){
   let d=parseFloat(r.dtr_pct);if(d>0)return d;
   const ae=BINBON_MODES[+r.mode];
@@ -285,15 +283,6 @@ function roastDTRValue(r){
   if(+r.eject_over_s)es-=+r.eject_over_s;
   return ps>es&&ae-es>0?(ps-es)/(ae-es)*100:null;
 }
-function reapplyRoastLevels(){
-  if(typeof roastLevelRule!=='function'||!db||!Array.isArray(db.roasts))return false;
-  const rule=roastLevelRule();
-  if(db.level_rule===rule)return false;
-  db.roasts.forEach(r=>{const d=roastDTRValue(r);if(d!=null)r.roast_level=dtrToLevel(d);});  // 4% 미만이면 비움
-  db.level_rule=rule;
-  return true;
-}
-
 /* 구매량이 들어갔는데 상태가 '재고량미입력'으로 남은 생두 → '재고있음' (2026-11-07, 매번 확인) */
 function fixStockStatus(){
   let n=0;
@@ -329,7 +318,7 @@ function migrate20261107d(){
     const pe=ae-pr,calc=(pr-er)/(ae-er)*100;
     let best=null;
     for(let t=5;t<=40;t++){const ej=Math.round(pe/(1-t/100));if(ae-ej===er&&(best==null||Math.abs(t-calc)<Math.abs(best-calc)))best=t;}
-    if(best!=null){r.dtr_pct=String(best);r.dtr_target=String(best);r.dtr_source='target';const l=dtrToLevel(best);r.roast_level=l;}
+    if(best!=null){r.dtr_pct=String(best);r.dtr_target=String(best);r.dtr_source='target';}
     else r.dtr_source='time';
   });
   db.migrations.push(MIGRATION_20261107D);
@@ -616,6 +605,20 @@ function migrate20261202c(){
   db.migrations.push(MIGRATION_20261202C);
   return true;
 }
+/* ── 2026-12-10 한 번만: 배전도 기준을 손실률 하나로 (DTR 기준 폐지) — 저장된 roast_level 을 새 이름으로 다시 씀.
+   무게가 없는 기록은 이름만 옮김(roasts.js LEVEL_RENAME). 바꾸기 전 값은 localStorage fix20261210_info */
+const MIGRATION_20261210='roast-level-loss-20261210';
+function migrate20261210(){
+  if(!db||!Array.isArray(db.roasts))return false;
+  db.migrations=db.migrations||[];
+  if(db.migrations.includes(MIGRATION_20261210))return false;
+  const prev={};
+  db.roasts.forEach(r=>{const nw=roastLevel(r),old=r.roast_level||'';if(nw!==old){prev[r.id]=old;r.roast_level=nw;}});
+  delete db.level_rule;
+  try{localStorage.setItem('fix20261210_info',JSON.stringify(prev));}catch(e){}
+  db.migrations.push(MIGRATION_20261210);
+  return true;
+}
 function runDataFixes(){
   let changed=false;
   try{changed=migrate20261106()||changed;}catch(e){console.warn('데이터 정리 실패',e);}
@@ -638,7 +641,7 @@ function runDataFixes(){
   try{changed=migrate20261209c()||changed;}catch(e){console.warn('원산지 국가 정리 실패',e);}
   try{changed=migrate20261209d()||changed;}catch(e){console.warn('냉동 완료 표시 실패',e);}
   try{changed=backfillRoastTimes()||changed;}catch(e){console.warn('로스팅 계산값 채우기 실패',e);}
-  try{changed=reapplyRoastLevels()||changed;}catch(e){console.warn('로스팅 단계 다시 지정 실패',e);}
+  try{changed=migrate20261210()||changed;}catch(e){console.warn('배전도 새 기준 적용 실패',e);}
   try{changed=fixStockStatus()||changed;}catch(e){console.warn('재고 상태 정리 실패',e);}
   if(changed){saveDB();try{renderBeans();}catch(e){}try{renderDash();}catch(e){}}
 }
